@@ -48,7 +48,7 @@ export default defineConfig(({command, mode}) => {
           entry: `${src}/lib.ts`,
           name: 'FlowBuilder',
           formats: ['es', 'cjs'],
-          fileName: (format) => (format === 'es' ? 'flow-builder.js' : 'flow-builder.cjs'),
+          fileName: (format) => (format === 'es' ? 'flow-builder.mjs' : 'flow-builder.cjs'),
           cssFileName: 'flow-builder',
         },
         cssCodeSplit: false,

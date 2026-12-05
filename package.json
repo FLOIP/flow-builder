@@ -119,16 +119,14 @@
     "vue": "^3.5.0",
     "vue-router": "^4.5.0"
   },
-  "module": "./dist/flow-builder.js",
+  "module": "./dist/flow-builder.mjs",
   "exports": {
     ".": {
       "types": "./dist/types/lib.d.ts",
-      "import": "./dist/flow-builder.js",
+      "import": "./dist/flow-builder.mjs",
       "require": "./dist/flow-builder.cjs"
     },
     "./style.css": "./dist/flow-builder.css",
-    "./app.config.json": "./src/app.config.json",
-    "./builder.config.json": "./src/builder.config.json",
     "./package.json": "./package.json"
   }
 }
