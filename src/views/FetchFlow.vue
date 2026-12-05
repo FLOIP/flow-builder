@@ -3,20 +3,20 @@
     <div class="d-flex h-100 text-center">
       <div class="cover-container d-flex w-100 h-100 p-3 mx-auto flex-column">
         <main class="px-3">
-          <h2>{{ message | trans }}</h2>
+          <h2>{{ trans(message) }}</h2>
           <router-link
             v-if="showNewButton"
             :to="route('flows.newFlow')"
             :title="trans('flow-builder.create-a-new-flow')"
             class="mt-3 btn btn-outline-secondary mr-2 active">
-            {{ 'flow-builder.new-flow' | trans }}
+            {{ trans('flow-builder.new-flow') }}
           </router-link>
           <router-link
             v-if="flowLink"
             :to="flowLink"
             :title="trans('flow-builder.flow-details')"
             class="mt-3 btn btn-outline-secondary mr-2 active">
-            {{ 'flow-builder.go-to-flow' | trans }}
+            {{ trans('flow-builder.go-to-flow') }}
           </router-link>
         </main>
       </div>
@@ -24,76 +24,60 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {isEmpty} from 'lodash'
+import {onMounted, ref} from 'vue'
+import {useRoute as useVueRoute, useRouter} from 'vue-router'
+import {trans} from '@/lib/filters/lang'
+import {useRoutes} from '@/lib/mixins/Routes'
+import {useFlowStore} from '@/store/flow'
+import {useValidationStore} from '@/store/validation'
+import {useTreesStore} from '@/store/trees/trees'
 
-import {forEach, isEmpty} from 'lodash'
-import Lang from '@/lib/filters/lang'
-import Routes from '@/lib/mixins/Routes'
-import {Component, Prop} from 'vue-property-decorator'
-import {Getter, Mutation, namespace} from 'vuex-class'
-import {store} from '@/store'
-import {IFlow} from '@floip/flow-runner'
-import {mixins} from 'vue-class-component'
-import {RawLocation} from 'vue-router'
+const props = withDefaults(defineProps<{
+  uuid: string,
+  appConfig?: object,
+  builderConfig?: object,
+}>(), {
+  appConfig: () => ({}),
+  builderConfig: () => ({}),
+})
 
-const flowVuexNamespace = namespace('flow')
-const validationVuexNamespace = namespace('validation')
+const flow = useFlowStore()
+const validation = useValidationStore()
+const trees = useTreesStore()
+const vueRoute = useVueRoute()
+const router = useRouter()
+const {route} = useRoutes()
 
-@Component({})
-class FetchFlow extends mixins(Routes, Lang) {
-  @Prop({required: true}) readonly uuid!: string
-  @Prop({default: () => ({})}) readonly appConfig!: object
-  @Prop({default: () => ({})}) readonly builderConfig!: object
+const message = ref('flow-builder.fetching-flow')
+const showNewButton = ref(false)
+const flowLink = ref<string | null>(null)
 
-  message = 'flow-builder.fetching-flow'
-  showNewButton = false
-  flowLink = null
-
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-  @flowVuexNamespace.Action flow_fetch!: ({fetchRoute}: { fetchRoute: string }) => Promise<IFlow>
-  @flowVuexNamespace.Mutation flow_setActiveFlowId!: ({flowId}: { flowId: string }) => void
-
-  @validationVuexNamespace.Action validate_allBlocksFromBackend!: () => Promise<void>
-
-  @Mutation configure!: ({appConfig, builderConfig}: { appConfig: object, builderConfig: object }) => void
-  @Getter isConfigured!: boolean
-
-  async mounted(): Promise<void> {
-    const nextUrl: RawLocation = this.$route.query.nextUrl as RawLocation
-    const url = new URL(nextUrl as string, window.location.origin)
-    const urlParams = url.searchParams.toString()
-    const baseFetchRoute = this.route('flows.fetchFlowServer', {flowId: this.uuid})
-    const fetchRoute = `${baseFetchRoute}?${urlParams}`
-    const flowContainer = await this.flow_fetch({fetchRoute})
-    if (flowContainer) {
-      this.flow_setActiveFlowId({flowId: this.uuid})
-      if (nextUrl) {
-        await this.$router.replace(nextUrl)
-      } else {
-        this.message = 'flow-builder.flow-found'
-        this.flowLink = this.route('flows.editFlow', {flowId: this.activeFlow.uuid, component: 'builder', mode: 'edit'})
-      }
-
-      await this.validate_allBlocksFromBackend()
-    } else {
-      this.message = 'flow-builder.flow-not-found'
-      this.showNewButton = true
-    }
-  }
-
-  async beforeCreate(): Promise<void> {
-    const {$store} = this
-
-    forEach(store.modules, (v, k) => !$store.hasModule(k) && $store.registerModule(k, v))
-  }
-
-  async created(): Promise<void> {
-    if ((!isEmpty(this.appConfig) && !isEmpty(this.builderConfig)) || !this.isConfigured) {
-      this.configure({appConfig: this.appConfig, builderConfig: this.builderConfig})
-    }
-  }
+if ((!isEmpty(props.appConfig) && !isEmpty(props.builderConfig)) || !trees.isConfigured) {
+  trees.configure({appConfig: props.appConfig, builderConfig: props.builderConfig})
 }
 
-export default FetchFlow
+onMounted(async () => {
+  const nextUrl = vueRoute.query.nextUrl as string
+  const url = new URL(nextUrl, window.location.origin)
+  const urlParams = url.searchParams.toString()
+  const baseFetchRoute = route('flows.fetchFlowServer', {flowId: props.uuid})
+  const fetchRoute = `${baseFetchRoute}?${urlParams}`
+  const flowContainer = await flow.flow_fetch({fetchRoute})
+  if (flowContainer) {
+    flow.flow_setActiveFlowId({flowId: props.uuid})
+    if (nextUrl) {
+      await router.replace(nextUrl)
+    } else {
+      message.value = 'flow-builder.flow-found'
+      flowLink.value = route('flows.editFlow', {flowId: flow.activeFlow!.uuid, component: 'builder', mode: 'edit'})
+    }
 
+    await validation.validate_allBlocksFromBackend()
+  } else {
+    message.value = 'flow-builder.flow-not-found'
+    showNewButton.value = true
+  }
+})
 </script>
