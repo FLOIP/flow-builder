@@ -8,12 +8,12 @@
 
     <slot name="description" />
 
-    <fieldset :disabled="!isEditable">
+    <fieldset :disabled="!builder.isEditable">
       <label-editor
         :block="block"
-        @gearClicked="showSemanticLabel = !showSemanticLabel" />
+        @gear-clicked="isSemanticLabelShown = !isSemanticLabelShown" />
       <semantic-label-editor
-        v-if="showSemanticLabel"
+        v-if="isSemanticLabelShown"
         :block="block" />
       <name-editor :block="block" />
 
@@ -28,7 +28,7 @@
           v-if="usesDefaultBranchingEditor"
           :block="block"
           :has-exit-per-choice="false"
-          @branchingTypeChangedToUnified="handleBranchingTypeChangedToUnified" />
+          @branching-type-changed-to-unified="emit('handleBranchingTypeChangedToUnified')" />
       </slot>
 
       <categorization :block="block" />
@@ -50,28 +50,30 @@
   </div>
 </template>
 
-<script lang="ts">
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
-import {IBlock, IFlow} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {ref, watch} from 'vue'
+import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useBuilderStore} from '@/store/builder'
 
-const builderVuexNamespace = namespace('builder')
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+  showSemanticLabel?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: true,
+  showSemanticLabel: false,
+})
 
-@Component({})
-export class BaseBlock extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: true}) readonly usesDefaultContactPropsEditor!: boolean
-  @Prop({default: false}) showSemanticLabel!: boolean
+const emit = defineEmits<{handleBranchingTypeChangedToUnified: []}>()
 
-  handleBranchingTypeChangedToUnified(): void {
-    this.$emit('handleBranchingTypeChangedToUnified')
-  }
+const builder = useBuilderStore()
 
-  @builderVuexNamespace.Getter isEditable !: boolean
-}
-
-export default BaseBlock
+// The Vue 2 component toggled the prop itself; it is now local state seeded from the prop.
+const isSemanticLabelShown = ref(props.showSemanticLabel)
+watch(() => props.showSemanticLabel, (value) => {
+  isSemanticLabelShown.value = value
+})
 </script>

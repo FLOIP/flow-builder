@@ -5,61 +5,55 @@
       :show-semantic-label="false"
       :uses-default-contact-props-editor="usesDefaultContactPropsEditor"
       :uses-default-branching-editor="usesDefaultBranchingEditor"
-      @handleBranchingTypeChangedToUnified="handleBranchingTypeChangedToUnified({block})">
-      <slot
-        slot="description"
-        name="description" />
-      <slot
-        slot="resource-editors"
-        name="resource-editors">
-        <per-language-resource-editor :block="block" />
-      </slot>
-      <slot
-        slot="extras"
-        name="extras" />
-      <slot
-        slot="vendor-extras"
-        name="vendor-extras" />
-      <slot
-        slot="branching"
-        name="branching" />
-      <slot
-        slot="contact-props"
-        name="contact-props" />
-      <slot
-        slot="vendor"
-        name="vendor" />
+      @handle-branching-type-changed-to-unified="handleBranchingTypeChangedToUnified">
+      <template #description>
+        <slot name="description" />
+      </template>
+      <template #resource-editors>
+        <slot name="resource-editors">
+          <per-language-resource-editor :block="block" />
+        </slot>
+      </template>
+      <template #extras>
+        <slot name="extras" />
+      </template>
+      <template #vendor-extras>
+        <slot name="vendor-extras" />
+      </template>
+      <template #branching>
+        <slot name="branching" />
+      </template>
+      <template #contact-props>
+        <slot name="contact-props" />
+      </template>
+      <template #vendor>
+        <slot name="vendor" />
+      </template>
     </base-block>
   </div>
 </template>
 
 <script lang="ts">
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
-
-import {IBlock, IBlockExit, IFlow, IResource} from '@floip/flow-runner'
-import {IMessageBlock} from '@floip/flow-runner/src/model/block/IMessageBlock'
-
 import MessageStore, {BLOCK_TYPE} from '@/store/flow/block-types/MobilePrimitives_MessageBlockStore'
-import Lang from '@/lib/filters/lang'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
-import {mixins} from 'vue-class-component'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-
-@Component({})
-class MobilePrimitives_MessageBlock extends mixins(Lang) {
-  @Prop() readonly block!: IMessageBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: false}) readonly usesDefaultContactPropsEditor!: boolean
-
-  @builderVuexNamespace.Getter isEditable !: boolean
-
-  @blockVuexNamespace.Action handleBranchingTypeChangedToUnified!: ({block}: {block: IBlock}) => void
-}
-
-export default MobilePrimitives_MessageBlock
 export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, MessageStore)
+</script>
+
+<script setup lang="ts">
+import {IMessageBlock} from '@floip/flow-runner/src/model/block/IMessageBlock'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
+
+const props = withDefaults(defineProps<{
+  block: IMessageBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: false,
+})
+
+function handleBranchingTypeChangedToUnified(): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'handleBranchingTypeChangedToUnified', {block: props.block})
+}
 </script>
