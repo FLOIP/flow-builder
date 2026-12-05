@@ -45,55 +45,65 @@
   </div>
 </template>
 
-<script lang="ts">
-import Component, {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {Context} from '@floip/flow-runner'
-import {PromptKindMixin} from '@/components/interaction-designer/clipboard/shared/PromptKindMixin'
+<script setup lang="ts">
+import {onMounted, ref} from 'vue'
+import {Context, IContext} from '@floip/flow-runner'
+import {usePromptKind} from '../shared/usePromptKind'
 import BlockActionButtons from '../shared/BlockActionButtons.vue'
 
-@Component({
-  components: {
-    BlockActionButtons,
-  },
+const props = withDefaults(defineProps<{
+  index?: number,
+  isComplete?: boolean,
+  goNext?: () => unknown,
+  onEditComplete?: (index: number) => unknown,
+  context?: IContext,
+}>(), {
+  index: undefined,
+  isComplete: undefined,
+  goNext: undefined,
+  onEditComplete: undefined,
+  context: undefined,
 })
-export default class SelectMany extends mixins(Lang, PromptKindMixin) {
-  selectedChoices: string[] = []
-  options: {key: string, value: string}[] = []
-  backUpValue = []
 
-  mounted(): void {
-    this.setOptions()
-  }
+const {
+  errorMsg, isBlockInteraction, isFocused, prompt, checkIsValid, submitAnswerCommon, editBlockCommon, onCancelCommon,
+} = usePromptKind(props)
 
-  setOptions(): void {
-    const {choices} = this.prompt.config
-    choices.forEach((choice: {key: string, value: string}) => {
-      try {
-        const option = Context.prototype.getResource.call(this.context, choice.value).getText()
-        this.options.push({
-          key: choice.key,
-          value: option,
-        })
-      } catch (e) {
-        console.warn('error fetching resource ')
-      }
-    })
-  }
+const selectedChoices = ref<string[]>([])
+const options = ref<{key: string, value: string}[]>([])
+const backUpValue = ref<string[]>([])
 
-  async submitAnswer(): Promise<void> {
-    this.checkIsValid(this.selectedChoices)
-    await this.submitAnswerCommon(this.selectedChoices)
-  }
+function setOptions(): void {
+  const {choices} = prompt.value.config
+  choices.forEach((choice: {key: string, value: string}) => {
+    try {
+      const option = Context.prototype.getResource.call(props.context, choice.value).getText()
+      options.value.push({
+        key: choice.key,
+        value: option,
+      })
+    } catch (e) {
+      console.warn('error fetching resource ')
+    }
+  })
+}
 
-  editBlock(): void {
-    this.editBlockCommon()
-    this.backUpValue = this.prompt.value
-  }
+onMounted(() => {
+  setOptions()
+})
 
-  onCancel(): void {
-    this.onCancelCommon()
-    this.selectedChoices = this.backUpValue
-  }
+async function submitAnswer(): Promise<void> {
+  checkIsValid(selectedChoices.value)
+  await submitAnswerCommon(selectedChoices.value)
+}
+
+function editBlock(): void {
+  editBlockCommon()
+  backUpValue.value = prompt.value.value
+}
+
+function onCancel(): void {
+  onCancelCommon()
+  selectedChoices.value = backUpValue.value
 }
 </script>

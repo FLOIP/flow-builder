@@ -1,6 +1,6 @@
 <template>
   <div class="import-matcher">
-    <label>{{ matchNotFoundText | trans }}</label>
+    <label>{{ trans(matchNotFoundText) }}</label>
     <div
       v-for="missingMatch in missingMatches"
       :key="`${getIdentifier(missingMatch)}-missing`">
@@ -17,7 +17,7 @@
                 key="default"
                 value=""
                 :selected="mappingsEmpty">
-                {{ 'flow-builder.none-selected' | trans }}
+                {{ trans('flow-builder.none-selected') }}
               </option>
               <option
                 v-for="option in existingOptionsWithoutMatch"
@@ -31,13 +31,13 @@
             <button
               class="btn btn-primary full-width"
               @click="handleMatch(missingMatch)">
-              {{ 'flow-builder.update' | trans }}
+              {{ trans('flow-builder.update') }}
             </button>
           </div>
         </div>
       </div>
       <div
-        v-if="type === 'language' && isFeatureAddLanguageOnImportEnabled"
+        v-if="type === 'language' && trees.isFeatureAddLanguageOnImportEnabled"
         class="row full-width mt-2">
         <div class="col-12">
           <language-adder @onLanguageAddition="onLanguageAddition" />
@@ -47,73 +47,62 @@
   </div>
 </template>
 
-<script lang="ts">
-
-import {
-  IContext,
-} from '@floip/flow-runner'
-
-import Lang from '@/lib/filters/lang'
-import {Component, Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed, ref} from 'vue'
 import {get, isEmpty, omit} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Getter, namespace} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useImportStore} from '@/store/flow/views/import'
+import {useTreesStore} from '@/store/trees/trees'
 
-const importVuexNamespace = namespace('flow/import')
+const props = withDefaults(defineProps<{
+  matchNotFoundText?: string,
+  type: string,
+  typeId: string,
+  typeLabel: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  missingMatches: any[],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  existingOptionsWithoutMatch: any[],
+}>(), {
+  matchNotFoundText: '',
+})
 
-@Component({})
-export class ImportMatcher extends mixins(Lang) {
-  @Prop({default: ''}) readonly matchNotFoundText!: string
+const emit = defineEmits<{
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  reactToMatch: [missingMatch: {[key: string]: string}, newMatch: any],
+}>()
 
-  @Prop({required: true}) readonly type!: string
+const importStore = useImportStore()
+const trees = useTreesStore()
 
-  @Prop({required: true}) readonly typeId!: string
+const mappings = ref<{[key: string]: string}>({})
 
-  @Prop({required: true}) readonly typeLabel!: string
+const mappingsEmpty = computed(() => isEmpty(mappings.value))
 
-  @Prop({required: true}) readonly missingMatches!: any[]
-
-  @Prop({required: true}) readonly existingOptionsWithoutMatch!: any[]
-
-  mappings: { [key: string]: string } = {}
-
-  getLabel(missingMatch: { [key: string]: string }): string {
-    return get(missingMatch, this.typeLabel, '')
-  }
-
-  getIdentifier(missingMatch: { [key: string]: string }): string {
-    return get(missingMatch, this.typeId, '')
-  }
-
-  updateMappings(missingMatch: { [key: string]: string }, event: { target: { value: string } }): void {
-    this.mappings[this.getIdentifier(missingMatch)] = event.target.value
-  }
-
-  get mappingsEmpty(): boolean {
-    return isEmpty(this.mappings)
-  }
-  handleMatch(missingMatch: { [key: string]: string }): void {
-    const matchingJson = get(this.mappings, this.getIdentifier(missingMatch))
-    if (matchingJson) {
-      const newMatch = JSON.parse(matchingJson)
-      this.$emit('reactToMatch', missingMatch, newMatch)
-      this.mappings = omit(this.mappings, this.getIdentifier(missingMatch))
-    }
-  }
-
-  @importVuexNamespace.Action tryToFixLanguages!: (flowContainer: IContext) => Promise<void>
-
-  @Getter isFeatureAddLanguageOnImportEnabled!: boolean
-
-  async onLanguageAddition(): Promise<void> {
-    await this.tryToFixLanguages(this.flowContainer)
-  }
-
-  @importVuexNamespace.State flowContainer!: IContext
+function getLabel(missingMatch: {[key: string]: string}): string {
+  return get(missingMatch, props.typeLabel, '')
 }
 
-export default ImportMatcher
+function getIdentifier(missingMatch: {[key: string]: string}): string {
+  return get(missingMatch, props.typeId, '')
+}
 
+function updateMappings(missingMatch: {[key: string]: string}, event: Event): void {
+  mappings.value[getIdentifier(missingMatch)] = (event.target as HTMLSelectElement).value
+}
+
+function handleMatch(missingMatch: {[key: string]: string}): void {
+  const matchingJson = get(mappings.value, getIdentifier(missingMatch))
+  if (matchingJson) {
+    const newMatch = JSON.parse(matchingJson)
+    emit('reactToMatch', missingMatch, newMatch)
+    mappings.value = omit(mappings.value, getIdentifier(missingMatch))
+  }
+}
+
+async function onLanguageAddition(): Promise<void> {
+  await importStore.tryToFixLanguages(importStore.flowContainer)
+}
 </script>
 
 <style lang="scss">

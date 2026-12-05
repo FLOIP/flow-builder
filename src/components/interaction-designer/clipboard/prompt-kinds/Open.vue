@@ -33,34 +33,45 @@
   </div>
 </template>
 
-<script lang="ts">
-import Component, {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {PromptKindMixin} from '@/components/interaction-designer/clipboard/shared/PromptKindMixin'
+<script setup lang="ts">
+import {ref} from 'vue'
+import {IContext} from '@floip/flow-runner'
+import {usePromptKind} from '../shared/usePromptKind'
 import BlockActionButtons from '../shared/BlockActionButtons.vue'
 
-@Component({
-  components: {
-    BlockActionButtons,
-  },
+const props = withDefaults(defineProps<{
+  index?: number,
+  isComplete?: boolean,
+  goNext?: () => unknown,
+  onEditComplete?: (index: number) => unknown,
+  context?: IContext,
+}>(), {
+  index: undefined,
+  isComplete: undefined,
+  goNext: undefined,
+  onEditComplete: undefined,
+  context: undefined,
 })
-export default class Open extends mixins(Lang, PromptKindMixin) {
-  enteredValue = ''
-  backUpValue = ''
 
-  async submitAnswer(): Promise<void> {
-    this.checkIsValid(this.enteredValue)
-    await this.submitAnswerCommon(this.enteredValue)
-  }
+const {
+  errorMsg, isBlockInteraction, isFocused, prompt, checkIsValid, submitAnswerCommon, editBlockCommon, onCancelCommon,
+} = usePromptKind(props)
 
-  editBlock(): void {
-    this.editBlockCommon()
-    this.backUpValue = this.prompt.value
-  }
+const enteredValue = ref('')
+const backUpValue = ref('')
 
-  onCancel(): void {
-    this.onCancelCommon()
-    this.enteredValue = this.backUpValue
-  }
+async function submitAnswer(): Promise<void> {
+  checkIsValid(enteredValue.value)
+  await submitAnswerCommon(enteredValue.value)
+}
+
+function editBlock(): void {
+  editBlockCommon()
+  backUpValue.value = prompt.value.value
+}
+
+function onCancel(): void {
+  onCancelCommon()
+  enteredValue.value = backUpValue.value
 }
 </script>
