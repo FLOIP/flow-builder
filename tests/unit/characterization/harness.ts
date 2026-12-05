@@ -13,6 +13,7 @@ import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
 import appConfig from '@/app.config.json'
 import builderConfig from '@/builder.config.json'
 import * as blockTypeStores from '@/store/flow/block-types'
+import ImportStore from '@/store/flow/views/import'
 
 Vue.use(Vuex)
 
@@ -48,6 +49,8 @@ export function createHarness(): Harness {
     createDefaultBlockTypeInstallerFor(type, module)({$store: store} as any)
   }
   Object.entries(BUILT_IN_BLOCK_STORES).forEach(([type, module]) => installBlockType(type, module))
+  // ImportFlow.vue registers the import module the same way when it is created.
+  store.registerModule(['flow', 'import'], cloneDeep(ImportStore))
 
   return {
     state: store.state,
