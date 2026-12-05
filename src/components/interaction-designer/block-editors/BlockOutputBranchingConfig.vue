@@ -1,12 +1,12 @@
 <template>
   <div class="block-output-branching-config">
     <div class="form-group">
-      <label :class="labelClass">{{ 'flow-builder.output-branching' | trans }}</label>
+      <label :class="labelClass">{{ trans('flow-builder.output-branching') }}</label>
 
       <div class="btn-group d-block">
         <button
           v-if="hasExitPerChoice"
-          v-b-tooltip.hover.bottom="trans('flow-builder.multiple-choice-mode')"
+          v-tooltip.hover.bottom="trans('flow-builder.multiple-choice-mode')"
           :class="{
             active: isBranchingTypeExitPerChoice,
             'btn-primary': isBranchingTypeExitPerChoice,
@@ -22,7 +22,7 @@
 
         <button
           v-if="hasUnifiedExit"
-          v-b-tooltip.hover.bottom="trans('flow-builder.standard-mode')"
+          v-tooltip.hover.bottom="trans('flow-builder.standard-mode')"
           :class="{
             active: isBranchingTypeUnified,
             'btn-primary': isBranchingTypeUnified,
@@ -37,7 +37,7 @@
         </button>
 
         <button
-          v-b-tooltip.hover.bottom="trans('flow-builder.advanced-mode')"
+          v-tooltip.hover.bottom="trans('flow-builder.advanced-mode')"
           :class="{
             active: isBranchingTypeAdvanced,
             'btn-primary': isBranchingTypeAdvanced,
@@ -64,86 +64,71 @@
   </div>
 </template>
 
-<script lang="ts">
-  import {get, isEmpty} from 'lodash'
-  import {Component, Prop} from 'vue-property-decorator'
-  import {IBlock, IBlockExit} from '@floip/flow-runner'
-  import {mixins} from 'vue-class-component'
-  import Lang from '@/lib/filters/lang'
-  import {namespace} from 'vuex-class'
-  import {ConfigFieldType} from '@/store/flow/utils/vuexBlockAndFlowHelpers'
-  import {OutputBranchingType} from '@/components/interaction-designer/block-editors/BlockOutputBranchingConfig.model'
-  import BlockOutputBranchingExplanations from './BlockOutputBranchingExplanations.vue'
+<script setup lang="ts">
+import {computed, onMounted} from 'vue'
+import {get, isEmpty} from 'lodash'
+import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
+import {OutputBranchingType} from '@/components/interaction-designer/block-editors/BlockOutputBranchingConfig.model'
+import BlockOutputBranchingExplanations from './BlockOutputBranchingExplanations.vue'
 
-  const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  block?: IBlock,
+  hasExitPerChoice?: boolean,
+  hasUnifiedExit?: boolean,
+  labelClass?: string,
+}>(), {
+  block: undefined,
+  hasExitPerChoice: undefined,
+  hasUnifiedExit: true,
+  labelClass: 'text-primary',
+})
 
-  @Component({
-    components: {
-      BlockOutputBranchingExplanations,
-    },
-  })
-  export class BlockOutputBranchingConfig extends mixins(Lang) {
-    @Prop() readonly block!: IBlock
-    @Prop() readonly hasExitPerChoice!: boolean
-    @Prop({default: true}) readonly hasUnifiedExit!: boolean
-    @Prop({default: 'text-primary'}) readonly labelClass?: string
+const emit = defineEmits<{
+  branchingTypeChangedToUnified: [],
+  branchingTypeChanged: [payload: {branching_type: OutputBranchingType}],
+}>()
 
-    OutputBranchingType = OutputBranchingType
+const flow = useFlowStore()
 
-    mounted(): void {
-      if (isEmpty(this.selectedBranchingType)) {
-        // todo: should this be EXIT_PER_CHOICE for SelectOne block?
-        this.selectedBranchingType = OutputBranchingType.UNIFIED
-      }
+const selectedBranchingType = computed({
+  get: (): OutputBranchingType => get(props.block!.vendor_metadata, 'floip.ui_metadata.branching_type'),
+  set(value: OutputBranchingType) {
+    const {uuid: blockId} = props.block!
+    flow.block_updateVendorMetadataByPath({blockId, path: 'floip.ui_metadata.branching_type', value})
+
+    switch (value) {
+      case OutputBranchingType.UNIFIED:
+        emit('branchingTypeChangedToUnified')
+        break
+      case OutputBranchingType.EXIT_PER_CHOICE:
+        // handled via change event from SelectOne; felt awkward importing SelectOne store here
+        // should likely make branching types extendable
+        break
+      case OutputBranchingType.ADVANCED:
+        // todo: restore from cache
+        break
+      default:
+        console.warn('block-editors/BlockOutputBranchingConfig',
+          'Unknown branching type received.',
+          {branching_type: value})
     }
 
-    get selectedBranchingType(): OutputBranchingType {
-      return get(this.block.vendor_metadata, 'floip.ui_metadata.branching_type')
-    }
+    emit('branchingTypeChanged', {branching_type: value})
+  },
+})
 
-    set selectedBranchingType(value: OutputBranchingType) {
-      const {uuid: blockId} = this.block
-      this.block_updateVendorMetadataByPath({blockId, path: 'floip.ui_metadata.branching_type', value})
+const isBranchingTypeExitPerChoice = computed(() => selectedBranchingType.value === OutputBranchingType.EXIT_PER_CHOICE)
+const isBranchingTypeUnified = computed(() => selectedBranchingType.value === OutputBranchingType.UNIFIED)
+const isBranchingTypeAdvanced = computed(() => selectedBranchingType.value === OutputBranchingType.ADVANCED)
 
-      switch (value) {
-        case OutputBranchingType.UNIFIED:
-          this.$emit('branchingTypeChangedToUnified')
-          break
-        case OutputBranchingType.EXIT_PER_CHOICE:
-          // handled via change event from SelectOne; felt awkward importing SelectOne store here
-          // should likely make branching types extendable
-          //this.reflowExitsFromChoices({blockId})
-          break
-        case OutputBranchingType.ADVANCED:
-          // todo: restore from cache
-          break
-        default:
-          console.warn('block-editors/BlockOutputBranchingConfig',
-            'Unknown branching type received.',
-            {branching_type: value})
-      }
-
-      this.$emit('branchingTypeChanged', {branching_type: value})
-    }
-
-    get isBranchingTypeExitPerChoice(): boolean {
-      return this.selectedBranchingType === OutputBranchingType.EXIT_PER_CHOICE
-    }
-
-    get isBranchingTypeUnified(): boolean {
-      return this.selectedBranchingType === OutputBranchingType.UNIFIED
-    }
-
-    get isBranchingTypeAdvanced(): boolean {
-      return this.selectedBranchingType === OutputBranchingType.ADVANCED
-    }
-
-    @flowVuexNamespace.Mutation block_updateVendorMetadataByPath!:
-      ({blockId, path, value}: { blockId: string, path: string, value: ConfigFieldType }) => void
-    @flowVuexNamespace.Mutation block_exitClearDestinationBlockFor!:
-      ({blockExit}: {blockExit: IBlockExit}) => void
+onMounted(() => {
+  if (isEmpty(selectedBranchingType.value)) {
+    // todo: should this be EXIT_PER_CHOICE for SelectOne block?
+    selectedBranchingType.value = OutputBranchingType.UNIFIED
   }
-  export default BlockOutputBranchingConfig
+})
 </script>
 
 <style scoped>

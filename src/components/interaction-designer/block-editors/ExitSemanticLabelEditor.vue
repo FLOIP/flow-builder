@@ -3,31 +3,31 @@
     <text-editor
       v-model="semanticLabel"
       :is-editable="isEditable"
-      :label="'flow-builder.block-exit-semantic-label' | trans"
-      :placeholder="'flow-builder.enter-block-exit-semantic-label' | trans" />
+      :label="trans('flow-builder.block-exit-semantic-label')"
+      :placeholder="trans('flow-builder.enter-block-exit-semantic-label')" />
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlockExit} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class ExitSemanticLabelEditor extends mixins(Lang) {
-  @Prop({type: Boolean, default: true}) readonly isEditable!: boolean
-  @Prop({type: Object, required: true}) readonly exit!: IBlockExit
+const props = withDefaults(defineProps<{
+  isEditable?: boolean,
+  exit: IBlockExit,
+}>(), {
+  isEditable: true,
+})
 
-  get semanticLabel(): string {
-    return this.exit.semantic_label ?? ''
-  }
+const emit = defineEmits<{commitSemanticLabel: [value: string]}>()
 
-  set semanticLabel(value: string) {
-    this.exit.semantic_label = value
-    this.$emit('commitSemanticLabel', value)
-  }
-}
-
-export default ExitSemanticLabelEditor
+const semanticLabel = computed({
+  get: (): string => props.exit.semantic_label ?? '',
+  set(value: string) {
+    // eslint-disable-next-line vue/no-mutating-props
+    props.exit.semantic_label = value
+    emit('commitSemanticLabel', value)
+  },
+})
 </script>

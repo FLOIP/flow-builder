@@ -9,7 +9,7 @@
         </div>
         <textarea
           ref="name"
-          v-model="name"
+          v-model="exitName"
           :placeholder="trans('flow-builder.advanced-exit-name-placeholder')"
           class="form-control"
           data-cy="advanced-exit-name--input"
@@ -17,7 +17,7 @@
         <button
           class="btn btn-outline-primary ml-3"
           data-cy="advanced-exit-delete--btn"
-          @click="$emit('deleteExit', exit)">
+          @click="emit('deleteExit', exit)">
           <font-awesome-icon :icon="['far', 'trash-alt']" />
         </button>
       </div>
@@ -40,53 +40,54 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock, IBlockExit} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+type ExitChange<T> = {blockId: IBlock['uuid'], exitId: IBlockExit['uuid'], value: T}
 
-@Component({})
-export class AdvancedExitEditor extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop() readonly exit!: IBlockExit
-  @Prop() readonly label!: string
+const props = withDefaults(defineProps<{
+  block?: IBlock,
+  exit?: IBlockExit,
+  label?: string,
+}>(), {
+  block: undefined,
+  exit: undefined,
+  label: undefined,
+})
 
-  get index(): number {
-    return this.block.exits?.findIndex(({uuid}) => uuid === this.exit.uuid)
-  }
+const emit = defineEmits<{
+  deleteExit: [exit: IBlockExit | undefined],
+  beforeExitNameChanged: [change: ExitChange<IBlockExit['name']>],
+  afterExitNameChanged: [change: ExitChange<IBlockExit['name']>],
+  beforeExitTestChanged: [change: ExitChange<IBlockExit['test']>],
+  afterExitTestChanged: [change: ExitChange<IBlockExit['test']>],
+}>()
 
-  get test(): IBlockExit['test'] {
-    return this.exit.test
-  }
+const flow = useFlowStore()
 
-  get name(): IBlockExit['name'] {
-    return this.exit.name
-  }
+const index = computed(() => props.block!.exits?.findIndex(({uuid}) => uuid === props.exit!.uuid))
 
-  set name(value: IBlockExit['name']) {
-    const {uuid: blockId} = this.block
-    const {uuid: exitId} = this.exit
+const test = computed(() => props.exit!.test)
 
-    this.$emit('beforeExitNameChanged', {blockId, exitId, value})
-    this.block_setExitName({blockId, exitId, value})
-    this.$emit('afterExitNameChanged', {blockId, exitId, value})
-  }
+// Not called `name`: a setup binding with that name would capture the textarea's `ref="name"`.
+const exitName = computed({
+  get: (): IBlockExit['name'] => props.exit!.name,
+  set(value: IBlockExit['name']) {
+    const {uuid: blockId} = props.block!
+    const {uuid: exitId} = props.exit!
 
-  async commitExpressionChange(value: IBlockExit['test']): Promise<void> {
-    this.$emit('beforeExitTestChanged', {exitId: this.exit.uuid, blockId: this.block.uuid, value})
-    this.block_setExitTest({exitId: this.exit.uuid, blockId: this.block.uuid, value})
-    this.$emit('afterExitTestChanged', {exitId: this.exit.uuid, blockId: this.block.uuid, value})
-  }
+    emit('beforeExitNameChanged', {blockId, exitId, value})
+    flow.block_setExitName({blockId, exitId, value})
+    emit('afterExitNameChanged', {blockId, exitId, value})
+  },
+})
 
-  @flowVuexNamespace.Mutation block_setExitTest!:
-    ({exitId, blockId, value}: { exitId: string, blockId: string, value: IBlockExit['test'] }) => void
-  @flowVuexNamespace.Mutation block_setExitName!:
-    ({exitId, blockId, value}: {exitId: IBlockExit['uuid'], blockId: IBlock['uuid'], value: IBlockExit['name']}) => void
+async function commitExpressionChange(value: IBlockExit['test']): Promise<void> {
+  emit('beforeExitTestChanged', {exitId: props.exit!.uuid, blockId: props.block!.uuid, value})
+  flow.block_setExitTest({exitId: props.exit!.uuid, blockId: props.block!.uuid, value})
+  emit('afterExitTestChanged', {exitId: props.exit!.uuid, blockId: props.block!.uuid, value})
 }
-
-export default AdvancedExitEditor
 </script>

@@ -7,8 +7,8 @@
       <template #input-control="{ isValid }">
         <keypad-digits-selector
           v-model="endRecordingDigits"
-          :label="'flow-builder.end-recording-by-pressing' | trans"
-          :placeholder="'flow-builder.enter-value' | trans"
+          :label="trans('flow-builder.end-recording-by-pressing')"
+          :placeholder="trans('flow-builder.enter-value')"
           :valid-state="isValid"
           data-cy="end-recording-digit--selector" />
       </template>
@@ -16,25 +16,24 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class EndRecordingDigitsEditor extends mixins(Lang) {
-  @Prop({type: Boolean, default: true}) hasIvr!: boolean;
-  @Prop({type: Object, required: true}) block!: IBlock;
+const props = withDefaults(defineProps<{
+  hasIvr?: boolean,
+  block: IBlock,
+}>(), {
+  hasIvr: true,
+})
 
-  get endRecordingDigits(): string {
-    return this.block?.config?.ivr?.end_recording_digits ?? ''
-  }
+const emit = defineEmits<{commitEndRecordingDigitsChange: [value: string]}>()
 
-  set endRecordingDigits(value: string) {
-    this.$emit('commitEndRecordingDigitsChange', value)
-  }
-}
-
-export default EndRecordingDigitsEditor
+const endRecordingDigits = computed({
+  get: (): string => props.block?.config?.ivr?.end_recording_digits ?? '',
+  set(value: string) {
+    emit('commitEndRecordingDigitsChange', value)
+  },
+})
 </script>
