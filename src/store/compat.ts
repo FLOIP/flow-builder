@@ -24,7 +24,9 @@ export interface StoreCompat {
   dispatch: (type: string, payload?: unknown) => Promise<any>,
 }
 
-const NAMESPACED_STORES: Record<string, () => any> = {
+// Built on first use: this module sits in an import cycle with the stores, so a top-level map
+// could capture `useFlowStore` and friends before they are initialised.
+const namespacedStores = (): Record<string, () => any> => ({
   flow: useFlowStore,
   builder: useBuilderStore,
   validation: useValidationStore,
@@ -32,16 +34,16 @@ const NAMESPACED_STORES: Record<string, () => any> = {
   clipboard: useClipboardStore,
   flights: useFlightsStore,
   multimediaUpload: useMultimediaUploadStore,
-}
+})
 
 /** Modules that were registered without a namespace, so their members sat at the Vuex root. */
-const ROOT_STORES: (() => any)[] = [useTreesStore, useAudioStore]
+const rootStores = (): (() => any)[] => [useTreesStore, useAudioStore]
 
-const MODULE_STATE: Record<string, () => any> = {
-  ...NAMESPACED_STORES,
+const moduleState = (): Record<string, () => any> => ({
+  ...namespacedStores(),
   trees: useTreesStore,
   audio: useAudioStore,
-}
+})
 
 type Target = {kind: 'store', store: any, name: string} | {kind: 'blockType', type: string, name: string}
 
@@ -53,11 +55,12 @@ function resolve(path: string): Target | undefined {
   if (parts.length === 3 && parts[0] === 'flow') {
     return {kind: 'blockType', type: parts[1], name: parts[2]}
   }
-  if (parts.length === 2 && NAMESPACED_STORES[parts[0]] !== undefined) {
-    return {kind: 'store', store: NAMESPACED_STORES[parts[0]](), name: parts[1]}
+  const useStore = namespacedStores()[parts[0]]
+  if (parts.length === 2 && useStore !== undefined) {
+    return {kind: 'store', store: useStore(), name: parts[1]}
   }
   if (parts.length === 1) {
-    const store = ROOT_STORES.map((useStore) => useStore()).find((candidate) => path in candidate)
+    const store = rootStores().map((useStore) => useStore()).find((candidate) => path in candidate)
     return store === undefined ? undefined : {kind: 'store', store, name: path}
   }
   return undefined
@@ -72,7 +75,7 @@ export function createStoreCompat(): StoreCompat {
           get: (flowState, flowKey) => (flowKey === 'import' ? useImportStore().$state : Reflect.get(flowState, flowKey)),
         })
       }
-      const useStore = MODULE_STATE[String(key)]
+      const useStore = moduleState()[String(key)]
       return useStore === undefined ? useAppContextStore().$state[String(key)] : useStore().$state
     },
   })

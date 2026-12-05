@@ -1,3 +1,7 @@
+// vue-router 4 wants a component on every leaf record. These leaves only set meta and params;
+// InteractionDesigner reads them and renders no <router-view>.
+const RouteMarker = {render: () => null}
+
 // todo: children of /trees base url
 export const routes = [
   {
@@ -31,6 +35,7 @@ export const routes = [
         path: 'details',
         name: 'flow-details',
         meta: {isFlowEditorShown: true},
+        component: RouteMarker,
       },
       {
         path: 'block/:blockId',
@@ -41,11 +46,13 @@ export const routes = [
             path: 'details',
             name: 'block-selected-details',
             meta: {isBlockEditorShown: true},
+            component: RouteMarker,
           },
           {
             path: ':field',
             name: 'block-scroll-to-anchor',
             meta: {isBlockEditorShown: true},
+            component: RouteMarker,
           },
         ],
       },

@@ -281,7 +281,8 @@ flow.$onAction(({name, after}) => {
 })
 const stopBlockTypeMutationListener = onBlockTypeMutation(() => builder.setHasFlowChanges(true))
 
-trees.initializeTreeModel()
+// Loads the legacy tree model asynchronously (it was a synchronous require); onMounted waits for it.
+const treeModelReady = trees.initializeTreeModel()
 
 updateIsEditableFromParams(props.mode)
 builder.setActiveMainComponent({mainComponent: props.mainComponent})
@@ -297,6 +298,7 @@ onBeforeMount(() => {
 
 onMounted(async () => {
   window.addEventListener('scroll', onScroll, true)
+  await treeModelReady
 
   //Ensure that the blocks are installed before activating the flow
   //Block stores are needed to ensure validations can run immediately

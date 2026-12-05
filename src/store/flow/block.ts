@@ -2,8 +2,6 @@ import {findBlockExitWith, findBlockOnActiveFlowWith, IBlock, IBlockExit, IConte
 import {cloneDeep, defaults, has, isArray, isNil, last, reject} from 'lodash'
 import {IdGeneratorUuidV4} from '@floip/flow-runner/dist/domain/IdGeneratorUuidV4'
 import {OutputBranchingType} from '@/components/interaction-designer/block-editors/BlockOutputBranchingConfig.model'
-import {BLOCK_TYPE as SelectOneBlockType} from '@/store/flow/block-types/MobilePrimitives_SelectOneResponseBlockStore'
-import {BLOCK_TYPE as SelectManyBlockType} from '@/store/flow/block-types/MobilePrimitives_SelectManyResponseBlockStore'
 import {ISelectOneResponseBlock} from '@floip/flow-runner/src/model/block/ISelectOneResponseBlock'
 import {ISelectManyResponseBlock} from '@floip/flow-runner/src/model/block/ISelectManyResponseBlock'
 import {escapeQuotes} from '@/components/interaction-designer/block-editors/choices/expressionTransformers'
@@ -19,6 +17,10 @@ import {
   updateBlockExitValueByPath,
   updateBlockValueByPath,
 } from './utils/vuexBlockAndFlowHelpers'
+
+// Inlined: importing them from the block-type stores closes an import cycle through BaseBlockStore.
+const SelectOneBlockType = 'MobilePrimitives.SelectOneResponse'
+const SelectManyBlockType = 'MobilePrimitives.SelectManyResponse'
 
 export const getters = {
   ...SetContactPropertyModule.getters,

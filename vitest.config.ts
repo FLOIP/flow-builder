@@ -1,17 +1,11 @@
-import {fileURLToPath, URL} from 'node:url'
-import {defineConfig} from 'vitest/config'
-import vue from '@vitejs/plugin-vue'
+import {defineConfig, mergeConfig} from 'vitest/config'
+import viteConfig from './vite.config'
 
-export default defineConfig({
-  plugins: [vue()],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
+// Reuses the app-mode Vite config so tests get the same aliases, `global` define and module shims as the build.
+export default defineConfig((env) => mergeConfig(viteConfig({...env, command: 'serve', mode: 'test'}), {
   test: {
     globals: true,
     environment: 'jsdom',
     include: ['tests/unit/**/*.spec.ts', 'src/**/__tests__/*.test.ts'],
   },
-})
+}))
