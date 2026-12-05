@@ -1,7 +1,4 @@
-import Vue from 'vue'
 import {findBlockExitWith, findBlockOnActiveFlowWith, IBlock, IBlockExit, IContext, IFlow} from '@floip/flow-runner'
-import {ActionTree, GetterTree, MutationTree} from 'vuex'
-import {IRootState} from '@/store'
 import {cloneDeep, defaults, has, isArray, isNil, last, reject} from 'lodash'
 import {IdGeneratorUuidV4} from '@floip/flow-runner/dist/domain/IdGeneratorUuidV4'
 import {OutputBranchingType} from '@/components/interaction-designer/block-editors/BlockOutputBranchingConfig.model'
@@ -12,7 +9,9 @@ import {ISelectManyResponseBlock} from '@floip/flow-runner/src/model/block/ISele
 import {escapeQuotes} from '@/components/interaction-designer/block-editors/choices/expressionTransformers'
 import {generateBlockCodeFromLabel} from '@/utils/string-utils'
 import * as SetContactPropertyModule from './block/set-contact-property'
-import {IFlowsState} from '.'
+import type {FlowStoreContext, IFlowsState} from '.'
+import {useTreesStore} from '@/store/trees/trees'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
 import {
   ConfigFieldType,
   removeBlockExitValueByPath,
@@ -21,66 +20,70 @@ import {
   updateBlockValueByPath,
 } from './utils/vuexBlockAndFlowHelpers'
 
-export const getters: GetterTree<IFlowsState, IRootState> = {
+export const getters = {
   ...SetContactPropertyModule.getters,
 
   // todo: do we do all bocks in all blocks, or all blocks in [!! active flow !!]  ?
   //       the interesting bit is that resources are _all_ resources... so we could follow suit here? :shrug:
   // blocksByUuid: ({flows}) => map(resources, 'uuid')
-  block_classesConfig(_state, _getters, rootState): Record<string, object> {
-    return rootState.trees.ui.blockClasses
+  block_classesConfig(): Record<string, any> {
+    return useTreesStore().ui.blockClasses
   },
 
-  block_shouldHave2Exits: (state, getters) => (blockType: string): boolean => {
-    const blockDefinition = getters.block_classesConfig[blockType]
-    const primaryExitName = blockDefinition?.exits?.primary?.name
-    const defaultExitName = blockDefinition?.exits?.default?.name
+  block_shouldHave2Exits(this: FlowStoreContext) {
+    return (blockType: string): boolean => {
+      const blockDefinition = this.block_classesConfig[blockType]
+      const primaryExitName = blockDefinition?.exits?.primary?.name
+      const defaultExitName = blockDefinition?.exits?.default?.name
 
-    return primaryExitName !== undefined && defaultExitName !== undefined
+      return primaryExitName !== undefined && defaultExitName !== undefined
+    }
   },
 }
 
-export const mutations: MutationTree<IFlowsState> = {
+export const mutations = {
   ...SetContactPropertyModule.mutations,
 
-  block_setName(state, {blockId, value}: {blockId: string, value: string}) {
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  /** Sets the name only; the `block_setName` action also honours auto-update and notifies other blocks. */
+  block_setNameRaw(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string}) {
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
       .name = value
   },
-  block_setLabel(state, {blockId, value}: {blockId: string, value: string | undefined}) {
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  /** Sets the label only; the `block_setLabel` action also regenerates the name. */
+  block_setLabelRaw(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string | undefined}) {
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
       .label = value
   },
-  block_setSemanticLabel(state, {blockId, value}: {blockId: string, value: string | undefined}) {
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_setSemanticLabel(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string | undefined}) {
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
       .semantic_label = value
   },
-  block_setTags(state, {blockId, value}: {blockId: string, value: string[] | undefined}) {
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_setTags(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string[] | undefined}) {
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
       .tags = value
   },
-  block_addTag(state, {blockId, value}: {blockId: string, value: string}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_addTag(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     if (isArray(block.tags)) {
       block.tags.push(value)
     } else {
       block.tags = [value]
     }
   },
-  block_setExitName(state, {exitId, blockId, value}: { exitId: IBlockExit['uuid'], blockId: IBlock['uuid'], value: IBlockExit['name'] }) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_setExitName(this: FlowStoreContext, {exitId, blockId, value}: { exitId: IBlockExit['uuid'], blockId: IBlock['uuid'], value: IBlockExit['name'] }) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     findBlockExitWith(exitId, block).name = value
   },
-  block_setExitTest(state, {exitId, blockId, value}: { exitId: string, blockId: string, value: IBlockExit['test'] }) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_setExitTest(this: FlowStoreContext, {exitId, blockId, value}: { exitId: string, blockId: string, value: IBlockExit['test'] }) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     findBlockExitWith(exitId, block).test = value
   },
-  block_setExitSemanticLabel(state, {exitId, blockId, value}: { exitId: string, blockId: string, value: string }) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_setExitSemanticLabel(this: FlowStoreContext, {exitId, blockId, value}: { exitId: string, blockId: string, value: string }) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     findBlockExitWith(exitId, block).semantic_label = value
   },
-  block_addExit(state, {blockId, exit, shouldAppend}: {blockId: string, exit: IBlockExit, shouldAppend?: boolean}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_addExit(this: FlowStoreContext, {blockId, exit, shouldAppend}: {blockId: string, exit: IBlockExit, shouldAppend?: boolean}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
 
     if (shouldAppend) {
       block.exits.push(exit)
@@ -89,52 +92,52 @@ export const mutations: MutationTree<IFlowsState> = {
     }
   },
 
-  block_removeExit(state, {blockId, exit}: {blockId: string, exit: IBlockExit}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_removeExit(this: FlowStoreContext, {blockId, exit}: {blockId: string, exit: IBlockExit}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     block.exits = reject(block.exits, (e) => e.uuid === exit.uuid)
   },
-  block_updateExitVendorMetadata(state, {blockId, exitId, vendorMetadata}: {blockId: string, exitId: string, vendorMetadata: object}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_updateExitVendorMetadata(this: FlowStoreContext, {blockId, exitId, vendorMetadata}: {blockId: string, exitId: string, vendorMetadata: object}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     const exit = findBlockExitWith(exitId, block)
     exit.vendor_metadata = vendorMetadata
   },
   block_updateExitVendorMetadataByPath(
-    state,
+    this: FlowStoreContext,
     {blockId, exitId, path, value}: {blockId: IBlock['uuid'], exitId: IBlockExit['uuid'], path: string, value: ConfigFieldType},
   ) {
-    updateBlockExitValueByPath(state, blockId, exitId, `vendor_metadata.${path}`, value)
+    updateBlockExitValueByPath(this.$state, blockId, exitId, `vendor_metadata.${path}`, value)
   },
   block_removeExitVendorMetadataByPath(
-    state,
+    this: FlowStoreContext,
     {blockId, exitId, path}: {blockId: IBlock['uuid'], exitId: IBlockExit['uuid'], path: string},
   ) {
-    removeBlockExitValueByPath(state, blockId, exitId, `vendor_metadata.${path}`)
+    removeBlockExitValueByPath(this.$state, blockId, exitId, `vendor_metadata.${path}`)
   },
-  block_updateConfig(state, {blockId, newConfig}: { blockId: string, newConfig: object }) {
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_updateConfig(this: FlowStoreContext, {blockId, newConfig}: { blockId: string, newConfig: object }) {
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
       .config = newConfig
   },
   // note that the {key} could be undefined inside `config` at block creation (eg: optional config)
-  block_updateConfigByKey(state, {blockId, key, value}: { blockId: string, key: string, value: ConfigFieldType }) {
-    const currentConfig: { [key: string]: any } = findBlockOnActiveFlowWith(blockId, state as unknown as IContext).config
+  block_updateConfigByKey(this: FlowStoreContext, {blockId, key, value}: { blockId: string, key: string, value: ConfigFieldType }) {
+    const currentConfig: { [key: string]: any } = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext).config
     currentConfig[key] = value
-    findBlockOnActiveFlowWith(blockId, state as unknown as IContext).config = {...currentConfig}
+    findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext).config = {...currentConfig}
   },
-  block_removeConfigByKey(state, {blockId, key}: { blockId: string, key: string}) {
-    removeBlockValueByPath(state, blockId, `config.${key}`)
+  block_removeConfigByKey(this: FlowStoreContext, {blockId, key}: { blockId: string, key: string}) {
+    removeBlockValueByPath(this.$state, blockId, `config.${key}`)
   },
   /**
    * update config by path, and make nested assignment reactive for vue
    */
-  block_updateConfigByPath(state, {blockId, path, value}: {blockId: string, path: string, value: ConfigFieldType}) {
-    updateBlockValueByPath(state, blockId, `config.${path}`, value)
+  block_updateConfigByPath(this: FlowStoreContext, {blockId, path, value}: {blockId: string, path: string, value: ConfigFieldType}) {
+    updateBlockValueByPath(this.$state, blockId, `config.${path}`, value)
   },
-  block_updateUIMetadataByPath(state, {blockId, path, value}: {blockId: string, path: string, value: ConfigFieldType}) {
+  block_updateUIMetadataByPath(this: FlowStoreContext, {blockId, path, value}: {blockId: string, path: string, value: ConfigFieldType}) {
     const chunks = path.split('.')
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
 
     if (!block.ui_metadata) {
-      Vue.set(block, 'ui_metadata', {})
+      block.ui_metadata = {}
     }
     const base = block.ui_metadata!
 
@@ -143,70 +146,69 @@ export const mutations: MutationTree<IFlowsState> = {
       const name = chunks.shift()!
 
       if (typeof pointer[name] === 'undefined') {
-        Vue.set(pointer, name, {})
+        pointer[name] = {}
       }
       pointer = pointer[name]
     }
 
-    Vue.set(pointer, chunks[0], value)
+    pointer[chunks[0]] = value
   },
   block_setBlockExitDestinationBlockId(
-    state,
+    this: FlowStoreContext,
     {blockId, exitId, destinationBlockId}: {blockId: string, exitId: string, destinationBlockId: string | undefined | null},
   ) {
     if (isNil(destinationBlockId)) {
       destinationBlockId = undefined
     }
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
     findBlockExitWith(exitId, block)
       .destination_block = destinationBlockId
   },
   block_updateVendorMetadataByPath(
-    state,
+    this: FlowStoreContext,
     {blockId, path, value}: {blockId: string, path: string, value: ConfigFieldType},
   ) {
-    updateBlockValueByPath(state, blockId, `vendor_metadata.${path}`, value)
+    updateBlockValueByPath(this.$state, blockId, `vendor_metadata.${path}`, value)
   },
-  block_removeVendorMetadataByPath(state, {blockId, path}: { blockId: string, path: string }) {
-    removeBlockValueByPath(state, blockId, `vendor_metadata.${path}`)
+  block_removeVendorMetadataByPath(this: FlowStoreContext, {blockId, path}: { blockId: string, path: string }) {
+    removeBlockValueByPath(this.$state, blockId, `vendor_metadata.${path}`)
   },
-  block_exitClearDestinationBlockFor(_, {blockExit}) {
+  block_exitClearDestinationBlockFor(this: FlowStoreContext, {blockExit}: {blockExit: IBlockExit}) {
     blockExit.destination_block = undefined
   },
 }
 
-export const actions: ActionTree<IFlowsState, IRootState> = {
+export const actions = {
   ...SetContactPropertyModule.actions,
 
-  block_setLabel({commit, dispatch}, {blockId, value}: {blockId: string, value: string | undefined}) {
-    commit('block_setLabel', {blockId, value})
-    dispatch('block_setName', {blockId, value: generateBlockCodeFromLabel(value)})
+  block_setLabel(this: FlowStoreContext, {blockId, value}: {blockId: string, value: string | undefined}) {
+    this.block_setLabelRaw({blockId, value})
+    this.block_setName({blockId, value: generateBlockCodeFromLabel(value)})
   },
 
   /**
    * Set block name
-   * @param commit
-   * @param dispatch
-   * @param state
+
+
    * @param blockId
    * @param value
    * @param lockAutoUpdate, true if user overrides auto-generated name
    */
   block_setName(
-    {commit, dispatch, state},
+    this: FlowStoreContext,
     {blockId, value, lockAutoUpdate = false}: {blockId: IBlock['uuid'], value: string, lockAutoUpdate: boolean},
   ) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
 
     if (block.vendor_metadata?.floip.ui_metadata?.should_auto_update_name === true || lockAutoUpdate) {
       const oldBlock = cloneDeep(block)
-      commit('block_setName', {blockId, value})
+      this.block_setNameRaw({blockId, value})
       const newBlock = cloneDeep(block)
-      dispatch('block_notifyOtherBlocksAboutBlockChange', {oldBlock, newBlock})
+      this.block_notifyOtherBlocksAboutBlockChange({oldBlock, newBlock})
     }
 
     if (lockAutoUpdate) {
-      commit('block_updateVendorMetadataByPath', {
+      this.block_updateVendorMetadataByPath({
         blockId,
         path: 'floip.ui_metadata.should_auto_update_name',
         value: false,
@@ -217,30 +219,29 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   /**
    * We can use this to update expressions located in other blocks' configs
    * if they are referencing the modified block, e.g. "@(flow.myBlockNameThatChanged)"
-   * @param dispatch
-   * @param rootGetters
+
    * @param oldBlock, deep clone of the modified block before the change
    * @param newBlock, deep clone of the modified block after the change, null if the block was deleted
    */
   block_notifyOtherBlocksAboutBlockChange(
-    {dispatch, rootGetters},
+    this: FlowStoreContext,
     {oldBlock, newBlock}: {oldBlock: IBlock, newBlock: IBlock | null},
   ) {
     return Promise.all(
-      (rootGetters['flow/activeFlow'] as IFlow | undefined)?.blocks.map((blockToNotify: IBlock) =>
-        dispatch(
-          `flow/${blockToNotify.type}/maybeHandleAnotherBlockChange`,
+      (this.activeFlow as IFlow | undefined)?.blocks.map((blockToNotify: IBlock) =>
+        dispatchBlockTypeAction(
+          blockToNotify.type,
+          'maybeHandleAnotherBlockChange',
           {thisBlock: blockToNotify, oldBlock, newBlock},
-          {root: true},
         )) ?? [],
     )
   },
 
-  block_resetName({commit, state}, {blockId}: {blockId: string}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  block_resetName(this: FlowStoreContext, {blockId}: {blockId: string}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
 
-    commit('block_setName', {blockId, value: generateBlockCodeFromLabel(block.label)})
-    commit('block_updateVendorMetadataByPath', {
+    this.block_setNameRaw({blockId, value: generateBlockCodeFromLabel(block.label)})
+    this.block_updateVendorMetadataByPath({
       blockId,
       path: 'floip.ui_metadata.should_auto_update_name',
       value: true,
@@ -248,10 +249,10 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   },
 
   async block_createBlockDefaultExitWith(
-    {dispatch},
+    this: FlowStoreContext,
     {props}: { props: { uuid: string } & Partial<IBlockExit> },
   ): Promise<IBlockExit> {
-    return dispatch('block_createBlockExitWith', {
+    return this.block_createBlockExitWith({
       props: defaults(props, {
           name: 'Default',
           default: true,
@@ -262,7 +263,7 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   },
 
   async block_createBlockExitWith(
-    {dispatch, commit},
+    this: FlowStoreContext,
     {props}: { props: { uuid: string } & Partial<IBlockExit> },
   ): Promise<IBlockExit> {
     return {
@@ -282,26 +283,26 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
    * If we have undefined, then we try to use what we defined in builder.config.blockClasses
    */
   async block_generateExitsBasedOnUiConfig(
-    {state, dispatch, getters},
+    this: FlowStoreContext,
     {blockType, primaryExitTest}: {blockType: string, primaryExitTest?: string},
   ): Promise<IBlockExit[]> {
-    const blockDefinition = getters.block_classesConfig[blockType]
+    const blockDefinition = this.block_classesConfig[blockType]
     const primaryExitName = blockDefinition?.exits?.primary?.name
     const defaultExitName = blockDefinition?.exits?.default?.name
     const defaultBranchingType = blockDefinition?.exits?.default_branching_type
     let exits: IBlockExit[] = []
 
-    if (defaultBranchingType === undefined && getters.block_shouldHave2Exits(blockType) === true) {
+    if (defaultBranchingType === undefined && this.block_shouldHave2Exits(blockType) === true) {
       // Has 02 exits
       exits = [
-        await dispatch('block_createBlockExitWith', {
+        await this.block_createBlockExitWith({
           props: ({
             uuid: await (new IdGeneratorUuidV4()).generate(),
             name: primaryExitName,
             test: primaryExitTest ?? blockDefinition?.exits?.primary.test,
           }) as IBlockExit,
         }),
-        await dispatch('block_createBlockDefaultExitWith', {
+        await this.block_createBlockDefaultExitWith({
           props: ({
             uuid: await (new IdGeneratorUuidV4()).generate(),
             name: defaultExitName,
@@ -312,7 +313,7 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
       // Has only one exit `Default` if
       // - the default_branching_type is mentioned (eg: EXIT_PER_CHOICE)
       // - OR the 02 exits are not clearly defined
-      exits = [await dispatch('block_createBlockDefaultExitWith', {
+      exits = [await this.block_createBlockDefaultExitWith({
         props: ({
           uuid: await (new IdGeneratorUuidV4()).generate(),
         }) as IBlockExit,
@@ -330,13 +331,13 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   },
 
   async block_updateBlockExitWith(
-    {commit},
+    this: FlowStoreContext,
     {blockId, exitId, props: {test, name, semantic_label}}: { blockId: string, exitId: string, props: Partial<IBlockExit> },
   ) {
     // TODO - handle other props apart from test
-    commit('block_setExitName', {blockId, exitId, value: name})
-    commit('block_setExitTest', {blockId, exitId, value: test})
-    commit('block_setExitSemanticLabel', {blockId, exitId, value: semantic_label})
+    this.block_setExitName({blockId, exitId, value: name})
+    this.block_setExitTest({blockId, exitId, value: test})
+    this.block_setExitSemanticLabel({blockId, exitId, value: semantic_label})
   },
 
   /**
@@ -346,11 +347,11 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
    * - Default exit would be the last exit (eg: Invalid, Failure)
    */
   async block_resetBranchingExitsByCollapsingNonDefault(
-    {state, getters, dispatch},
+    this: FlowStoreContext,
     {blockId, primaryExitTest}: {blockId: IBlock['uuid'], primaryExitTest: string},
   ) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
-    const blockDefinition = getters.block_classesConfig[block.type]
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
+    const blockDefinition = this.block_classesConfig[block.type]
 
     const primaryExitProps: Partial<IBlockExit> = {
       uuid: await (new IdGeneratorUuidV4()).generate(),
@@ -359,7 +360,7 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
     }
 
     block.exits = [
-      await dispatch('block_createBlockExitWith', {props: primaryExitProps}),
+      await this.block_createBlockExitWith({props: primaryExitProps}),
       // the last exit is the Default one, which handles the invalid scenario
       last(block.exits),
     ]
@@ -369,8 +370,8 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
    * Update exits after the block creation.
    * Standard exit mode where the user can’t provide invalid response. We have 01 single exit `Default`
    */
-  async block_resetBranchingExitsToDefaultOnly({state, dispatch}, {blockId}: {blockId: IBlock['uuid']}) {
-    const block = findBlockOnActiveFlowWith(blockId, state as unknown as IContext)
+  async block_resetBranchingExitsToDefaultOnly(this: FlowStoreContext, {blockId}: {blockId: IBlock['uuid']}) {
+    const block = findBlockOnActiveFlowWith(blockId, this.$state as unknown as IContext)
 
     block.exits = [
       // the last exit is the Default one
@@ -378,23 +379,23 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
     ]
   },
 
-  async block_select({state, dispatch}, {blockId}: { blockId: IBlock['uuid'] }) {
-    state.selectedBlocks.push(blockId)
+  async block_select(this: FlowStoreContext, {blockId}: { blockId: IBlock['uuid'] }) {
+    this.selectedBlocks.push(blockId)
   },
 
-  async block_deselect({state}, {blockId}: { blockId: IBlock['uuid'] }) {
+  async block_deselect(this: FlowStoreContext, {blockId}: { blockId: IBlock['uuid'] }) {
     // remove it
-    state.selectedBlocks = state.selectedBlocks.filter((item) => item !== blockId)
+    this.selectedBlocks = this.selectedBlocks.filter((item) => item !== blockId)
   },
 
   block_updateBlocksAfterLanguagesChange(
-    {rootGetters, dispatch, getters},
+    this: FlowStoreContext,
     {addedLanguageIds, removedLanguageIds}: { addedLanguageIds: string[], removedLanguageIds: string[] },
   ): void {
-    if (rootGetters['flow/hasTextMode'] === false) {
+    if (this.hasTextMode === false) {
       return
     }
-    getters.activeFlow.blocks
+    this.activeFlow.blocks
       .filter((block: IBlock) => block.type === SelectOneBlockType || block.type === SelectManyBlockType)
       .forEach((block: ISelectOneResponseBlock | ISelectManyResponseBlock) => {
         // handle removed languages

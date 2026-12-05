@@ -1,10 +1,4 @@
+// Used only by the Cypress webpack preprocessor; the library and tests build with Vite.
 module.exports = {
-  presets: [
-    '@babel/preset-env',
-    '@vue/cli-plugin-babel/preset',
-  ],
-  plugins: [
-    "@babel/plugin-proposal-nullish-coalescing-operator",
-    "@babel/plugin-proposal-optional-chaining"
-  ],
+  presets: ['@babel/preset-env'],
 }

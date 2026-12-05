@@ -1,4 +1,3 @@
-declare module '@/store/*'
 declare module '@/router/trees.js'
 declare module '@flowjs/flow.js'
 
@@ -12,5 +11,4 @@ declare module '@flowjs/flow.js'
  */
 declare module 'plain-draggable'
 declare module '@avcs/autosuggest'
-declare module 'vue-focus'
 declare module 'leader-line'

@@ -1,21 +1,19 @@
 /**
  * Store-neutral test harness: characterization specs talk to the stores only through
  * Vuex-style names (`commit('flow/flow_addBlock')`, `getters['flow/activeFlow']`), so the
- * same spec bodies run against the Vuex 3 modules and against their Pinia replacements.
+ * same spec bodies ran against the Vuex 3 modules and now run against their Pinia replacements.
  */
-import Vue from 'vue'
-import Vuex from 'vuex'
 import {cloneDeep} from 'lodash'
 import axios, {AxiosAdapter} from 'axios'
-import {store as storeOptions} from '@/store'
-import {VuexUndoRedoPlugin} from '@/lib/plugins/vuex-undo-redo-plugin'
+import {createPinia, setActivePinia} from 'pinia'
+import {createStoreCompat} from '@/store/compat'
+import {useTreesStore} from '@/store/trees/trees'
+import {subscribeUndoRedo} from '@/lib/plugins/undo-redo-subscription'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
+import {resetBlockTypeRegistry} from '@/store/flow/block-types/registry'
 import appConfig from '@/app.config.json'
 import builderConfig from '@/builder.config.json'
 import * as blockTypeStores from '@/store/flow/block-types'
-import ImportStore from '@/store/flow/views/import'
-
-Vue.use(Vuex)
 
 export interface Harness {
   state: any,
@@ -42,23 +40,19 @@ export const BUILT_IN_BLOCK_STORES: Record<string, any> = {
 }
 
 export function createHarness(): Harness {
-  const store = new Vuex.Store({...cloneDeep(storeOptions), plugins: [VuexUndoRedoPlugin]} as any)
-  store.commit('configure', {appConfig: cloneDeep(appConfig), builderConfig: cloneDeep(builderConfig)})
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  resetBlockTypeRegistry()
+  subscribeUndoRedo(pinia)
+  useTreesStore().configure({appConfig: cloneDeep(appConfig), builderConfig: cloneDeep(builderConfig)})
 
   const installBlockType = (type: string, module: any): void => {
-    createDefaultBlockTypeInstallerFor(type, module)({$store: store} as any)
+    createDefaultBlockTypeInstallerFor(type, module)()
   }
   Object.entries(BUILT_IN_BLOCK_STORES).forEach(([type, module]) => installBlockType(type, module))
-  // ImportFlow.vue registers the import module the same way when it is created.
-  store.registerModule(['flow', 'import'], cloneDeep(ImportStore))
 
-  return {
-    state: store.state,
-    getters: store.getters,
-    commit: (type, payload) => store.commit(type, payload),
-    dispatch: (type, payload) => store.dispatch(type, payload),
-    installBlockType,
-  }
+  const {state, getters, commit, dispatch} = createStoreCompat()
+  return {state, getters, commit, dispatch, installBlockType}
 }
 
 export interface RecordedRequest {

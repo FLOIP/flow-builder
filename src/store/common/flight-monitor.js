@@ -1,7 +1,9 @@
 import axios, {CancelToken} from 'axios'
 import lodash from 'lodash'
 import qs from 'qs'
-import Vue from 'vue'
+import {defineStore} from 'pinia'
+import {legacyContext} from '@/store/legacy-context'
+import {toPiniaActions} from '@/store/pinia-actions'
 
 // todo: are these values odd?
 
@@ -19,31 +21,32 @@ export const FlightStatusToNameMap = {
   [Statuses.FAILURE]: 'failure',
 }
 
-export default {
-  namespaced: true,
-
+const legacyModule = {
   state() {
     return {flights: {}}
   },
 
   mutations: {
-    create({flights}, {key, promise, cancellation}) {
-      Vue.set(flights, key, {
+    create({key, promise, cancellation}) {
+      const {flights} = this.$state
+      flights[key] = {
         status: Statuses.PENDING,
         progress: 0,
         error: null,
         promise,
         cancel: cancellation,
-      })
+      }
     },
 
-    cancel({flights}, {key}) {
+    cancel({key}) {
+      const {flights} = this.$state
       lodash.invoke(flights, `${key}.cancel`)
     },
   },
 
   actions: {
-    async create({commit, dispatch, state: {flights}}, {key, promise, cancellation}) {
+    async create({key, promise, cancellation}) {
+      const {commit, dispatch, state: {flights}} = legacyContext(this, {namespaced: true})
       // todo: figure out queuing + streaming
       // todo: convert to .push() + flights.invoke('cancel')
 
@@ -71,7 +74,8 @@ export default {
       }
     },
 
-    createCancellableXhr({commit, dispatch, state}, config) {
+    createCancellableXhr(config) {
+      const {commit, dispatch, state} = legacyContext(this, {namespaced: true})
       const
         {key} = config
       const {token, cancel: cancellation} = CancelToken.source()
@@ -88,7 +92,8 @@ export default {
       return dispatch('create', {key, promise, cancellation})
     },
 
-    resetStatus({commit, dispatch, state: {flights}}, {key}) {
+    resetStatus({key}) {
+      const {commit, dispatch, state: {flights}} = legacyContext(this, {namespaced: true})
       if (!flights[key]) {
         return
       }
@@ -99,7 +104,8 @@ export default {
       // eg. (value, error, progress, status, cancel-token), the whole shebang!
     },
 
-    cancelAll({commit, dispatch, state: {flights}}) {
+    cancelAll() {
+      const {commit, dispatch, state: {flights}} = legacyContext(this, {namespaced: true})
       for (const key of Object.keys(flights)) {
         commit('cancel', {key})
       }
@@ -112,3 +118,11 @@ export default {
     },
   },
 }
+
+export const useFlightsStore = defineStore('flights', {
+  state: legacyModule.state,
+  getters: legacyModule.getters,
+  actions: toPiniaActions(legacyModule.mutations, legacyModule.actions),
+})
+
+export default useFlightsStore

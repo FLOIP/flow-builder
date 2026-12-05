@@ -1,31 +1,26 @@
 {
   "compilerOptions": {
-    "target": "ES2018",
+    "target": "ES2020",
     "module": "esnext",
     "strict": true,
-    "strictNullChecks": true,
-    "strictPropertyInitialization": true,
     "jsx": "preserve",
-    "importHelpers": true,
-    "moduleResolution": "node",
-    "experimentalDecorators": true,
+    "moduleResolution": "bundler",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
+    "allowJs": true,
+    "checkJs": false,
     "sourceMap": true,
     "baseUrl": ".",
     "noFallthroughCasesInSwitch": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
     "noImplicitAny": true,
     "resolveJsonModule": true,
-    "plugins": [
-      {
-        "name": "ts-vue-plugin"
-      }
-    ],
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "useDefineForClassFields": true,
     "types": [
-      "webpack-env",
-      "jest"
+      "vite/client",
+      "vitest/globals",
+      "node"
     ],
     "paths": {
       "@/*": [
@@ -35,29 +30,17 @@
     "lib": [
       "esnext",
       "dom",
-      "dom.iterable",
-      "scripthost"
+      "dom.iterable"
     ]
   },
   "include": [
-    ".eslintrc.js",
     "src/**/*.ts",
     "src/**/*.js",
-    "src/**/*.tsx",
     "src/**/*.vue",
-    "tests/**/*.ts",
-    "tests/**/*.js",
-    "tests/**/*.tsx",
-    "stories/.eslintrc.js",
-    "stories/**/*.ts",
-    "stories/**/*.js",
-    "stories/**/*.vue"
+    "tests/**/*.ts"
   ],
   "exclude": [
     "node_modules",
-    "tests/**/storybook.spec.ts"
-  ],
-  "vueCompilerOptions": {
-    "target": 2.7
-  }
+    "dist"
+  ]
 }

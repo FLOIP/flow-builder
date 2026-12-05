@@ -1,4 +1,3 @@
-import {Location} from 'vue-router'
 import {IFlowsState} from '@/store/flow'
 import {isBlockUsingResource} from '@/store/flow/utils/resourceHelpers'
 import {BLOCK_CREATE_REGEX, parseBlockCreateParams} from './block-create'
@@ -88,8 +87,8 @@ export function getDeepLink({changedKeys, flows}: {changedKeys: string[], flows:
 }
 
 type DeepLink = {
-  routeName: Location['name'],
-  routeParams: Location['params'],
+  routeName: string,
+  routeParams: Record<string, string>,
 } | {
   routeName: null,
   routeParams: null,

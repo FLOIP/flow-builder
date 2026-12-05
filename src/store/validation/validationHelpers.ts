@@ -14,7 +14,7 @@ const DEV_ERROR_KEYWORDS = [
   'required',
 ]
 
-const lang = new Lang()
+const lang = Lang
 
 // AJV validators, keys are types
 const validators = new Map<string, ValidateFunction>()
@@ -273,7 +273,7 @@ export function validateBlockWithJsonSchema({block, schemaVersion, customBlockJs
       } else {
         validate = createDefaultJsonSchemaValidatorFactoryFor(customBlockJsonSchema)
       }
-    } catch (e) {
+    } catch (e: any) {
       if (e.code === 'MODULE_NOT_FOUND') {
         console.warn(`A Specific Validator for the ${blockTypeWithoutNameSpace}Block could not be found. `
           + `Falling back the generic Block validator for ${schemaVersion}`)

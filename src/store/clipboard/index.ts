@@ -1,5 +1,4 @@
-import {ActionTree, GetterTree, Module, MutationTree} from 'vuex'
-import {IRootState} from '@/store'
+import {defineStore} from 'pinia'
 import {IPrompt} from '@floip/flow-runner'
 
 export interface BlocksData {
@@ -17,54 +16,48 @@ export const stateFactory = (): IClipboardState => ({
   blocksData: [],
 })
 
-export const getters: GetterTree<IClipboardState, IRootState> = {
-  isSimulatorActive: (state) => state.isSimulatorActive,
-  blocksData: (state) => state.blocksData,
-  getBlockPrompt: (state) => (index: number) => state.blocksData[index].prompt,
-  isBlockFocused: (state) => (index: number) => state.blocksData[index].isFocused,
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ClipboardStoreContext = IClipboardState & Record<string, any>
+
+// `isSimulatorActive` and `blocksData` were getters returning the state key of the same name.
+export const getters = {
+  getBlockPrompt: (state: IClipboardState) => (index: number): IPrompt => state.blocksData[index].prompt,
+  isBlockFocused: (state: IClipboardState) => (index: number): boolean => state.blocksData[index].isFocused,
 }
 
-export const mutations: MutationTree<IClipboardState> = {
-  setSimulatorActive(state, value) {
-    state.isSimulatorActive = value
+/** The former mutations `setSimulatorActive` and `setIsFocused` did the same as the actions of those names. */
+export const actions = {
+  setSimulatorActive(this: ClipboardStoreContext, value: boolean) {
+    this.isSimulatorActive = value
   },
-  setIsFocused(state, {index, value}) {
-    state.blocksData[index].isFocused = value
+  resetBlocksData(this: ClipboardStoreContext) {
+    this.blocksData = []
   },
-}
-
-export const actions: ActionTree<IClipboardState, IRootState> = {
-  setSimulatorActive({commit}, value) {
-    commit('setSimulatorActive', value)
+  setIsFocused(this: ClipboardStoreContext, {index, value}: {index: number, value: boolean}) {
+    this.blocksData[index].isFocused = value
   },
-  resetBlocksData({state}) {
-    state.blocksData = []
+  setLastBlockUnEditable(this: ClipboardStoreContext) {
+    const lastIndex = this.blocksData.length - 1
+    this.setIsFocused({index: lastIndex, value: false})
   },
-  setIsFocused({commit}, data) {
-    commit('setIsFocused', data)
+  setLastBlockEditable(this: ClipboardStoreContext) {
+    const lastIndex = this.blocksData.length - 1
+    this.setIsFocused({index: lastIndex, value: true})
   },
-  setLastBlockUnEditable({commit, state}) {
-    const lastIndex = state.blocksData.length - 1
-    commit('setIsFocused', {index: lastIndex, value: false})
+  addToBlocksData(this: ClipboardStoreContext, data: BlocksData) {
+    this.blocksData.push(data)
   },
-  setLastBlockEditable({commit, state}) {
-    const lastIndex = state.blocksData.length - 1
-    commit('setIsFocused', {index: lastIndex, value: true})
-  },
-  addToBlocksData({state}, data: BlocksData) {
-    state.blocksData.push(data)
-  },
-  removeFromBlocksData({state}, index: number) {
-    state.blocksData.splice(index)
+  removeFromBlocksData(this: ClipboardStoreContext, index: number) {
+    this.blocksData.splice(index)
   },
 }
 
-export const store: Module<IClipboardState, IRootState> = {
-  namespaced: true,
+export const useClipboardStore = defineStore('clipboard', {
   state: stateFactory,
   getters,
-  mutations,
   actions,
-}
+})
 
-export default store
+export type ClipboardStore = ReturnType<typeof useClipboardStore>
+
+export default useClipboardStore

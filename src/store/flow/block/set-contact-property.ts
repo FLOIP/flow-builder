@@ -1,4 +1,3 @@
-import {IRootState} from '@/store'
 import {
   findBlockOnActiveFlowWith as findBlock,
   IBlock,
@@ -6,10 +5,9 @@ import {
   IContext,
   SetContactProperty,
 } from '@floip/flow-runner'
-import {ActionTree, GetterTree, MutationTree} from 'vuex'
 import {choicesToExpression} from '@/components/interaction-designer/block-editors/choices/expressionTransformers'
 import {ISelectOneResponseBlock} from '@floip/flow-runner/src/model/block/ISelectOneResponseBlock'
-import {IFlowsState} from '../index'
+import type {FlowStoreContext, IFlowsState} from '../index'
 
 export interface ISetContactPropertyBlockKey {
   blockId: IBlock['uuid'],
@@ -20,17 +18,17 @@ export interface ISetContactPropertyBlockKeyWithValue extends ISetContactPropert
   value: SetContactProperty['property_value'],
 }
 
-export const getters: GetterTree<IFlowsState, IRootState> = {
+export const getters = {
   /**
    * Get contact property element on a given index
    */
-  block_getContactPropertyOnIndex: state => ({blockId, index}: {blockId: string, index: number}): SetContactProperty | undefined =>
+  block_getContactPropertyOnIndex: (state: IFlowsState) => ({blockId, index}: {blockId: string, index: number}): SetContactProperty | undefined =>
     findBlock(blockId, state as unknown as IContext)
       .config
       ?.set_contact_property
       ?.[index],
 
-  block_getContactPropertyValueByKey: state => ({blockId, key}: ISetContactPropertyBlockKey): string | undefined =>
+  block_getContactPropertyValueByKey: (state: IFlowsState) => ({blockId, key}: ISetContactPropertyBlockKey): string | undefined =>
     findBlock(blockId, state as unknown as IContext)
       .config
       .set_contact_property
@@ -38,14 +36,14 @@ export const getters: GetterTree<IFlowsState, IRootState> = {
       ?.property_value,
 }
 
-export const mutations: MutationTree<IFlowsState> = {
+export const mutations = {
   /**
    * Adds a new contact_property to a specific block.
    *
    * @throws {Error} When a property with given key already exists
    */
-  block_addContactProperty(state, {blockId, key, value}: ISetContactPropertyBlockKeyWithValue) {
-    const block = findBlock(blockId, state as unknown as IContext)
+  block_addContactProperty(this: FlowStoreContext, {blockId, key, value}: ISetContactPropertyBlockKeyWithValue) {
+    const block = findBlock(blockId, this.$state as unknown as IContext)
 
     if (!block.config.set_contact_property) {
       block.config.set_contact_property = []
@@ -61,20 +59,20 @@ export const mutations: MutationTree<IFlowsState> = {
     })
   },
 
-  block_removeContactProperty(state, {blockId, key}: ISetContactPropertyBlockKey) {
-    const block = findBlock(blockId, state as unknown as IContext)
+  block_removeContactProperty(this: FlowStoreContext, {blockId, key}: ISetContactPropertyBlockKey) {
+    const block = findBlock(blockId, this.$state as unknown as IContext)
 
     block.config.set_contact_property = (block.config.set_contact_property ?? [])
       .filter(({property_key}) => property_key !== key)
   },
 
-  block_removeAllContactProperties(state, {blockId}: ISetContactPropertyBlockKey) {
-    const block = findBlock(blockId, state as unknown as IContext)
+  block_removeAllContactProperties(this: FlowStoreContext, {blockId}: ISetContactPropertyBlockKey) {
+    const block = findBlock(blockId, this.$state as unknown as IContext)
     block.config.set_contact_property = []
   },
 
-  block_changeContactProperty(state, {blockId, key, value: newValue}: ISetContactPropertyBlockKeyWithValue) {
-    const block = findBlock(blockId, state as unknown as IContext)
+  block_changeContactProperty(this: FlowStoreContext, {blockId, key, value: newValue}: ISetContactPropertyBlockKeyWithValue) {
+    const block = findBlock(blockId, this.$state as unknown as IContext)
 
     block.config.set_contact_property = (block.config.set_contact_property ?? [])
       .map(({property_key, property_value: oldValue}) => ({
@@ -84,15 +82,15 @@ export const mutations: MutationTree<IFlowsState> = {
   },
 }
 
-export const actions: ActionTree<IFlowsState, IRootState> = {
+export const actions = {
   /**
    * Make sure we have Array set_contact_property,
    * if it's not an array, then the mutation will set an object like {set_contact_property: {0: object1, 1: object2}} instead
    */
-     block_makeSureSetContactPropertyExistsAsArray({commit, state}, {blockId}: { blockId: string}) {
-      const block = findBlock(blockId, state as unknown as IContext)
+     block_makeSureSetContactPropertyExistsAsArray(this: FlowStoreContext, {blockId}: { blockId: string}) {
+      const block = findBlock(blockId, this.$state as unknown as IContext)
       if (block.config?.set_contact_property === undefined) {
-        commit('block_updateConfigByPath', {
+        this.block_updateConfigByPath({
           blockId,
           path: 'set_contact_property',
           value: [],
@@ -103,12 +101,12 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
      * Set contact property element on a given index
      */
     block_setContactPropertyOnIndex(
-      {commit, state, dispatch},
+      this: FlowStoreContext,
       {blockId, index, propertyKey, propertyValue}: { blockId: string, index: number, propertyKey?: string, propertyValue?: string },
     ) {
-      dispatch('block_makeSureSetContactPropertyExistsAsArray', {blockId})
+      this.block_makeSureSetContactPropertyExistsAsArray({blockId})
 
-      commit('block_updateConfigByPath', {
+      this.block_updateConfigByPath({
         blockId,
         path: `set_contact_property.[${index}]`,
         value: {
@@ -122,11 +120,11 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
      * Set contact property element's property_key on a given index
      */
     block_setContactPropertyKeyOnIndex(
-      {commit, state, dispatch},
+      this: FlowStoreContext,
       {blockId, index, propertyKey}: { blockId: string, index: number, propertyKey?: string },
     ) {
-      dispatch('block_makeSureSetContactPropertyExistsAsArray', {blockId})
-      commit('block_updateConfigByPath', {
+      this.block_makeSureSetContactPropertyExistsAsArray({blockId})
+      this.block_updateConfigByPath({
         blockId,
         path: `set_contact_property.[${index}].property_key`,
         value: propertyKey,
@@ -137,38 +135,38 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
      * Set contact property element's property_value on a given index
      */
     block_setContactPropertyValueOnIndex(
-      {commit, state, dispatch},
+      this: FlowStoreContext,
       {blockId, index, propertyValue}: { blockId: string, index: number, propertyValue: string },
     ) {
-      dispatch('block_makeSureSetContactPropertyExistsAsArray', {blockId})
-      commit('block_updateConfigByPath', {
+      this.block_makeSureSetContactPropertyExistsAsArray({blockId})
+      this.block_updateConfigByPath({
         blockId,
         path: `set_contact_property.[${index}].property_value`,
         value: propertyValue,
       })
     },
 
-  block_setContactPropertyByKey({commit, getters}, {blockId, key, value}: ISetContactPropertyBlockKeyWithValue): void {
-    if (getters.block_getContactPropertyValueByKey({blockId, key}) === undefined) {
-      commit('block_addContactProperty', {blockId, key, value})
+  block_setContactPropertyByKey(this: FlowStoreContext, {blockId, key, value}: ISetContactPropertyBlockKeyWithValue): void {
+    if (this.block_getContactPropertyValueByKey({blockId, key}) === undefined) {
+      this.block_addContactProperty({blockId, key, value})
     } else {
-      commit('block_changeContactProperty', {blockId, key, value})
+      this.block_changeContactProperty({blockId, key, value})
     }
   },
 
-  block_deleteContactPropertyByKey({commit}, {blockId, key}: ISetContactPropertyBlockKey): void {
-    commit('block_removeContactProperty', {blockId, key})
+  block_deleteContactPropertyByKey(this: FlowStoreContext, {blockId, key}: ISetContactPropertyBlockKey): void {
+    this.block_removeContactProperty({blockId, key})
   },
 
   /**
    * update expression in property_value if a choice is renamed (and if set-contact-property is turned on)
    */
-  block_updateContactPropertyAfterChoicesChange({state, commit, dispatch}, {blockId}: {blockId: IBlock['uuid']}): void {
-    const block = findBlock(blockId, state as unknown as IContext)
+  block_updateContactPropertyAfterChoicesChange(this: FlowStoreContext, {blockId}: {blockId: IBlock['uuid']}): void {
+    const block = findBlock(blockId, this.$state as unknown as IContext)
     const propertyValueMapping = block.vendor_metadata?.floip?.ui_metadata?.set_contact_property?.property_value_mapping
 
     if (propertyValueMapping !== undefined) {
-      dispatch('block_setContactPropertyValueOnIndex', {
+      this.block_setContactPropertyValueOnIndex({
         blockId,
         index: 0,
         propertyValue: choicesToExpression(block.config.choices, propertyValueMapping),
@@ -177,21 +175,21 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   },
 
   block_updateContactPropertyMetadataAfterNewChoiceAdded(
-    {state, commit, dispatch},
+    this: FlowStoreContext,
     {blockId, prompt}: {blockId: IBlock['uuid'], prompt: IChoice['prompt']},
   ): void {
-    commit('block_updateVendorMetadataByPath', {
+    this.block_updateVendorMetadataByPath({
       blockId,
       path: `floip.ui_metadata.set_contact_property.property_value_mapping.${prompt}`,
       value: '',
     })
   },
 
-  block_resetContactPropertyMetadata({state, commit, dispatch}, {blockId}: {blockId: IBlock['uuid']}): void {
-    const {config: {choices}} = findBlock(blockId, state as unknown as IContext) as ISelectOneResponseBlock
+  block_resetContactPropertyMetadata(this: FlowStoreContext, {blockId}: {blockId: IBlock['uuid']}): void {
+    const {config: {choices}} = findBlock(blockId, this.$state as unknown as IContext) as ISelectOneResponseBlock
 
     choices.forEach((choice) => {
-      commit('block_updateVendorMetadataByPath', {
+      this.block_updateVendorMetadataByPath({
         blockId,
         path: `floip.ui_metadata.set_contact_property.property_value_mapping.${choice.prompt}`,
         value: '',

@@ -1,3 +1,4 @@
+import {toRaw} from 'vue'
 import {
   findFlowWith,
   IBlock,
@@ -9,9 +10,7 @@ import {
 } from '@floip/flow-runner'
 import {ValidationException} from '@floip/flow-runner/src/domain/exceptions/ValidationException'
 import {cloneDeep, compact, defaults, difference, first, isEmpty, keyBy, map, union, without} from 'lodash'
-import {ActionTree, GetterTree, MutationTree} from 'vuex'
-import {IFlowsState} from '@/store/flow/index'
-import {IRootState} from '@/store'
+import type {FlowStoreContext, IFlowsState} from '@/store/flow/index'
 import {
   findBlockRelatedResourcesUuids,
   findResourceVariantOverModesWith,
@@ -19,36 +18,42 @@ import {
   IResourceDefinitionVariantOverModesFilter,
 } from '@/store/flow/utils/resourceHelpers'
 
-export const getters: GetterTree<IFlowsState, IRootState> = {
-  resourcesByUuidOnActiveFlow: (_state, getters) => keyBy(getters.activeFlow?.resources, 'uuid'),
+export const getters = {
+  resourcesByUuidOnActiveFlow(this: FlowStoreContext): Record<string, IResource> {
+    return keyBy(this.activeFlow?.resources, 'uuid')
+  },
 
-  resourceUuidsOnActiveFlow: (_state, getters): IBlock['uuid'][] => compact(map(getters.activeFlow?.resources, (res) => res.uuid)) as IBlock['uuid'][],
+  resourceUuidsOnActiveFlow(this: FlowStoreContext): IBlock['uuid'][] {
+    return compact(map(this.activeFlow?.resources, (res: IResource) => res.uuid)) as IBlock['uuid'][]
+  },
 
-  nonOrphanResourceUuidsOnActiveFlow: (_state, getters): IBlock['uuid'][] => {
+  nonOrphanResourceUuidsOnActiveFlow(this: FlowStoreContext): IBlock['uuid'][] {
     let results: IBlock['uuid'][] = []
-    getters.activeFlow?.blocks?.forEach((block: IBlock) => {
+    this.activeFlow?.blocks?.forEach((block: IBlock) => {
       results = union(results, findBlockRelatedResourcesUuids({block}))
     })
 
     return results
   },
 
-  orphanResourceUuidsOnActiveFlow: (_state, getters) => difference(
-    getters.resourceUuidsOnActiveFlow as IBlock['uuid'][],
-    getters.nonOrphanResourceUuidsOnActiveFlow as IBlock['uuid'][],
-  ),
+  orphanResourceUuidsOnActiveFlow(this: FlowStoreContext): IBlock['uuid'][] {
+    return difference(
+      this.resourceUuidsOnActiveFlow as IBlock['uuid'][],
+      this.nonOrphanResourceUuidsOnActiveFlow as IBlock['uuid'][],
+    )
+  },
 }
 
-export const mutations: MutationTree<IFlowsState> = {
-  resource_addOnFlow(state, {flowId, resource}: {flowId: IFlow['uuid'], resource: IResource}) {
-    findFlowWith(flowId, state as unknown as IContext).resources.push(resource)
+export const mutations = {
+  resource_addOnFlow(this: FlowStoreContext, {flowId, resource}: {flowId: IFlow['uuid'], resource: IResource}) {
+    findFlowWith(flowId, this.$state as unknown as IContext).resources.push(resource)
   },
 
   resource_createVariantOnFlow(
-    state,
+    this: FlowStoreContext,
     {flowId, resourceId, variant}: {flowId: IFlow['uuid'], resourceId: string, variant: IResourceDefinitionVariantOverModes},
   ) {
-    const flow = findFlowWith(flowId, state as unknown as IContext)
+    const flow = findFlowWith(flowId, this.$state as unknown as IContext)
     // append to given flow's resource
     findResourceWith(resourceId, flow)
       .values
@@ -56,16 +61,18 @@ export const mutations: MutationTree<IFlowsState> = {
   },
 
   resource_removeVariantsOnFlow(
-    state,
+    this: FlowStoreContext,
     {flowId, resourceId, variants}: {flowId: IFlow['uuid'], resourceId: string, variants: IResourceDefinitionVariantOverModes[]},
   ): void {
-    const flow = findFlowWith(flowId, state as unknown as IContext)
+    const flow = findFlowWith(flowId, this.$state as unknown as IContext)
     const resource = findResourceWith(resourceId, flow)
-    resource.values = resource.values.filter(value => !variants.includes(value))
+    // Compare raw objects: callers may pass reactive proxies or the plain values behind them.
+    const rawVariants = variants.map((variant) => toRaw(variant))
+    resource.values = resource.values.filter(value => !rawVariants.includes(toRaw(value)))
   },
 
   resource_setValueOnFlow(
-    state,
+    this: FlowStoreContext,
     {flowId, resourceId, filter, value}: {
       flowId: IFlow['uuid'],
       resourceId: string,
@@ -73,13 +80,13 @@ export const mutations: MutationTree<IFlowsState> = {
       value: string,
     },
   ) {
-    const flow = findFlowWith(flowId, state as unknown as IContext)
+    const flow = findFlowWith(flowId, this.$state as unknown as IContext)
     findResourceVariantOverModesWith(resourceId, filter, flow)
       .value = value || ''
   },
   // @note -- modes in this case does not tighten filter, but rather exists solely for update operation
   resource_setModesOnFlow(
-    state,
+    this: FlowStoreContext,
     {flowId, resourceId, filter, modes}:
       {
         flowId: IFlow['uuid'],
@@ -94,51 +101,51 @@ export const mutations: MutationTree<IFlowsState> = {
 
     // todo: this should likely validate whether or not we're intersecting with other variants with this operation
     //       eg. variants: [{modes: [a, b]}, {modes: [c]}] => variants[0].modes = [c]
-    const flow = findFlowWith(flowId, state as unknown as IContext)
+    const flow = findFlowWith(flowId, this.$state as unknown as IContext)
     findResourceVariantOverModesWith(resourceId, filter, flow)
       .modes = modes
   },
 }
 
-export const actions: ActionTree<IFlowsState, IRootState> = {
-  resource_add({commit, getters}, {resource}: {resource: IResource}) {
-    commit('resource_addOnFlow', {flowId: getters.activeFlow.uuid, resource})
+export const actions = {
+  resource_add(this: FlowStoreContext, {resource}: {resource: IResource}) {
+    this.resource_addOnFlow({flowId: this.activeFlow.uuid, resource})
   },
 
   resource_createVariant(
-    {commit, getters},
+    this: FlowStoreContext,
     {resourceId, variant}: {resourceId: IResource['uuid'], variant: IResourceDefinitionVariantOverModes},
   ) {
-    commit('resource_createVariantOnFlow', {flowId: getters.activeFlow.uuid, resourceId, variant})
+    this.resource_createVariantOnFlow({flowId: this.activeFlow.uuid, resourceId, variant})
   },
 
   resource_removeVariants(
-    {commit, getters},
+    this: FlowStoreContext,
     {resourceId, variants}: {resourceId: IResource['uuid'], variants: IResourceDefinitionVariantOverModes},
   ) {
-    commit('resource_removeVariantsOnFlow', {flowId: getters.activeFlow.uuid, resourceId, variants})
+    this.resource_removeVariantsOnFlow({flowId: this.activeFlow.uuid, resourceId, variants})
   },
 
   resource_setValue(
-    {commit, getters},
+    this: FlowStoreContext,
     {resourceId, filter, value}: {
       resourceId: IResource['uuid'],
       filter: IResourceDefinitionVariantOverModesFilter,
       value: string,
     },
   ) {
-    commit('resource_setValueOnFlow', {flowId: getters.activeFlow.uuid, resourceId, filter, value})
+    this.resource_setValueOnFlow({flowId: this.activeFlow.uuid, resourceId, filter, value})
   },
 
   resource_setModes(
-    {commit, getters},
+    this: FlowStoreContext,
     {resourceId, filter, modes}:
       {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModesFilter} & { modes: SupportedMode[]},
   ) {
-    commit('resource_setModesOnFlow', {flowId: getters.activeFlow.uuid, resourceId, filter, modes})
+    this.resource_setModesOnFlow({flowId: this.activeFlow.uuid, resourceId, filter, modes})
   },
 
-  async resource_createWith(_context, {props}: { props: { uuid: string } & Partial<IResource> }): Promise<IResource> {
+  async resource_createWith(this: FlowStoreContext, {props}: { props: { uuid: string } & Partial<IResource> }): Promise<IResource> {
     return {
       ...defaults(
         props,
@@ -148,41 +155,41 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
   },
 
   resource_setOrCreateValueModeSpecific(
-    {commit, dispatch, state, getters},
+    this: FlowStoreContext,
     {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModes, value: string },
   ) {
     try {
       // @note - `find()` raises when absent; this verifies its presence
-      findResourceVariantOverModesWith(resourceId, filter, getters.activeFlow)
-      dispatch('resource_setValueModeSpecific', {resourceId, filter, value})
+      findResourceVariantOverModesWith(resourceId, filter, this.activeFlow)
+      this.resource_setValueModeSpecific({resourceId, filter, value})
     } catch (e) {
       if (!(e instanceof ValidationException)) {
         throw e
       }
 
-      dispatch('resource_createVariant', {resourceId, variant: Object.assign(cloneDeep(filter), {value})})
+      this.resource_createVariant({resourceId, variant: Object.assign(cloneDeep(filter), {value})})
     }
   },
 
   resource_setValueModeSpecific(
-    {commit, state, dispatch, getters},
+    this: FlowStoreContext,
     {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModes, value: string },
   ) {
     // find resource variant over modes
     const mode = first(filter.modes)
-    const variant = findResourceVariantOverModesWith(resourceId, filter, getters.activeFlow)
+    const variant = findResourceVariantOverModesWith(resourceId, filter, this.activeFlow)
 
     // need to disambiguate b/c value is spread over multiple modes
     if (variant.modes.length > 1) {
       // remove mode from existing variant
-      dispatch('resource_setModes', {
+      this.resource_setModes({
         resourceId,
         filter: variant,
         modes: without(variant.modes, mode),
       })
 
       // generate new variant-over-modes with single targeted mode
-      dispatch('resource_createVariant', {
+      this.resource_createVariant({
         resourceId,
         variant: Object.assign(
           cloneDeep(variant),
@@ -194,6 +201,6 @@ export const actions: ActionTree<IFlowsState, IRootState> = {
       return
     }
 
-    dispatch('resource_setValue', {resourceId, filter: variant, value})
+    this.resource_setValue({resourceId, filter: variant, value})
   },
 }

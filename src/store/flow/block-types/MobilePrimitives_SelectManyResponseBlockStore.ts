@@ -1,7 +1,7 @@
 import {ISelectOneResponseBlock} from '@floip/flow-runner/dist/model/block/ISelectOneResponseBlock'
 import {findBlockWith, IBlock, ISelectManyResponseBlock} from '@floip/flow-runner'
 import {cloneDeep, isNumber} from 'lodash'
-import {ActionContext, ActionTree, GetterTree, Module} from 'vuex'
+import {ActionContext, ActionTree, GetterTree, Module} from '@/store/flow/block-types/registry'
 import {IRootState} from '@/store'
 import {IBlockWithBranchingType, OutputBranchingType} from '@/components/interaction-designer/block-editors/BlockOutputBranchingConfig.model'
 import {actions as baseActions, getters as baseGetters, IEmptyState} from '@/store/flow/block-types/BaseBlockStore'

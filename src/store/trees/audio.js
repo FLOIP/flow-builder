@@ -1,11 +1,13 @@
 import {chain, keyBy, uniqBy, union} from 'lodash'
 import axios from 'axios'
-import Vue from 'vue'
+import {defineStore} from 'pinia'
+import {legacyContext} from '@/store/legacy-context'
+import {toPiniaActions} from '@/store/pinia-actions'
 import {SupportedContentType, SupportedMode} from '@floip/flow-runner'
 import {routeFrom} from '@/lib/mixins/Routes'
 
-export default {
-  state: chain(global)
+const legacyModule = {
+  state: () => chain(global)
     .get('__AUDIO__', {})
     .defaultsDeep({
       library: [],
@@ -24,37 +26,41 @@ export default {
   },
 
   mutations: {
-    addRecorder({recording}, recorder) {
+    addRecorder(recorder) {
+      const {recording} = this.$state
       recording.recorders = uniqBy(union(recording.recorders, [recorder]), 'id')
     },
 
-    pushAudioIntoLibrary({library, recording}, audio) {
+    pushAudioIntoLibrary(audio) {
+      const {library, recording} = this.$state
       library.push(audio)
     },
 
-    setRecordingStatusFor({recording: {isCalling}}, {key, value: status}) {
-      Vue.set(isCalling, key, status)
+    setRecordingStatusFor({key, value: status}) {
+      const {recording: {isCalling}} = this.$state
+      isCalling[key] = status
     },
 
-    setAudioRecordingConfigVisibilityForSelectedBlock({recording}, {langId, isVisible}) {
+    setAudioRecordingConfigVisibilityForSelectedBlock({langId, isVisible}) {
+      const {recording} = this.$state
       recording.isRecorderSelectorVisible = isVisible
     },
 
-    setAudioRecordingConfigVisibilityFor({recording}, {key, isVisible}) {
+    setAudioRecordingConfigVisibilityFor({key, isVisible}) {
+      const {recording} = this.$state
       recording.isRecorderSelectorVisible = isVisible
     },
   },
 
   actions: {
     startAudioRecordingFor({
-                             commit, dispatch, state, rootState,
-                           }, {
                              key,
                              description,
                              name: recorder_name,
                              phone: recorder_phonenumber,
                              isNew: is_new_recorder,
                            }) {
+      const { commit, dispatch, state, rootState, } = legacyContext(this, {namespaced: false})
       commit('setAudioRecordingConfigVisibilityFor', {key, isVisible: false})
       // TODO: enable showAppMessageFor once available
       // dispatch('showAppMessageFor', {message: 'Atempting to call...'})
@@ -116,9 +122,8 @@ export default {
      * @param queueId
      * @returns {Promise<AxiosResponse<any>>}
      */
-    fetchAudioRecordingStatusFor({
-                                   commit, dispatch, state, rootState,
-                                 }, {key, uuid, queueId}) {
+    fetchAudioRecordingStatusFor({key, uuid, queueId}) {
+      const { commit, dispatch, state, rootState, } = legacyContext(this, {namespaced: false})
       return axios.post(
         routeFrom('trees.calltorecordStatus', null, rootState.trees.ui.routes),
         {uuid, queue_id: queueId},
@@ -142,7 +147,8 @@ export default {
         })
     },
 
-    async checkAudioRecordingStatusFor({commit, dispatch, state}, data) {
+    async checkAudioRecordingStatusFor(data) {
+      const {commit, dispatch, state} = legacyContext(this, {namespaced: false})
       const {
         key, uuid, audio_file_id, queueId, status, description, created_at, duration_seconds,
       } = data
@@ -224,5 +230,13 @@ export default {
     },
   },
 }
+
+export const useAudioStore = defineStore('audio', {
+  state: legacyModule.state,
+  getters: legacyModule.getters,
+  actions: toPiniaActions(legacyModule.mutations, legacyModule.actions),
+})
+
+export default useAudioStore
 
 const extractLangIdFromRecordingKey = (key) => key.split(':')[1]

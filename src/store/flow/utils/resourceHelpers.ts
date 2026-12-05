@@ -11,7 +11,7 @@ import {
 } from '@floip/flow-runner'
 import {cloneDeep, difference, find, isEmpty, isEqual, map, pick, without} from 'lodash'
 import {ValidationException} from '@floip/flow-runner/src/domain/exceptions/ValidationException'
-import structuredClone from '@ungap/structured-clone'
+import {cloneRaw} from '@/utils/clone'
 
 export type IResourceDefinitionVariantOverModesFilter = Partial<IResourceDefinitionVariantOverModes>
 export type IResourceDefinitionVariantOverModesFilterAsKey = Omit<IResourceDefinitionVariantOverModes, 'value'>
@@ -142,7 +142,7 @@ export function discoverContentTypesFor(mode: SupportedMode, resource?: IResourc
 }
 
 export function cleanupFlowBeforePersisting(container: IContext, choiceMimeType: string): IContext {
-  const flows = structuredClone(container.flows)
+  const flows = cloneRaw(container.flows)
 
   flows.forEach((flow) => {
     // Cleanup resources

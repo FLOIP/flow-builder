@@ -1,10 +1,12 @@
 import axios from 'axios'
 import lodash, {get, set} from 'lodash'
 
-import Vue from 'vue'
-
 import {routeFrom} from '@/lib/mixins/Routes'
-import flights from '@/store/common/flight-monitor.js'
+import {defineStore} from 'pinia'
+import {legacyContext} from '@/store/legacy-context'
+import {toPiniaActions} from '@/store/pinia-actions'
+import {useAppContextStore} from '@/store/app-context'
+import {useAudioStore} from '@/store/trees/audio'
 
 import flow from 'lodash/fp/flow'
 import pickBy from 'lodash/fp/pickBy'
@@ -20,9 +22,7 @@ class ValidationError extends Error {
   }
 }
 
-export default {
-  modules: {flights},
-
+const legacyModule = {
   state() {
     return {
       tree: null,
@@ -99,10 +99,12 @@ export default {
 
     supportedFlowSpecVersionsForImport: ({ui}) => ui.supportedFlowSpecVersionsForImport,
 
-    interactiveBlocksInTree: ({tree}, {interactiveBlockClasses}) => lodash.filter(
-      tree.blocks,
-      (b) => lodash.includes(Object.keys(interactiveBlockClasses), b.type),
-    ),
+    interactiveBlocksInTree({tree}) {
+      return lodash.filter(
+        tree.blocks,
+        (b) => lodash.includes(Object.keys(this.interactiveBlockClasses), b.type),
+      )
+    },
 
     isEditable: ({ui}) => !!ui.isEditable,
 
@@ -128,14 +130,16 @@ export default {
 
     hasClipboard: ({tree}) => tree.details.hasClipboard,
 
-    isSelectedBlockSupportedForSummary({ui}, getters) {
+    isSelectedBlockSupportedForSummary({ui}) {
+      const getters = this
       if (!getters.selectedBlock) {
         return false
       }
       return lodash.get(ui.blockClasses[getters.selectedBlock.type], 'isSummarizable', false)
     },
 
-    canSelectedBlockSetSubscriberProperty({ui}, getters) {
+    canSelectedBlockSetSubscriberProperty({ui}) {
+      const getters = this
       if (!getters.selectedBlock) {
         return false
       }
@@ -180,17 +184,20 @@ export default {
   },
 
   mutations: {
-    addOrgLanguage({ui}, language) {
+    addOrgLanguage(language) {
+      const {ui} = this.$state
       const newLanguage = {...language}
       ui.languages.push(newLanguage)
     },
 
-    setTreeSaving(state, isSaving) {
+    setTreeSaving(isSaving) {
+      const state = this.$state
       state.ui.isSaveCurrentlyInProgress = isSaving
     },
 
     // TODO: find a better place to put the configure, putting it inside trees store doesn't make sense
-    configure({ui}, {appConfig, builderConfig}) {
+    configure({appConfig, builderConfig}) {
+      const {ui} = this.$state
       const {
         app,
         __AUDIO__: audio,
@@ -199,9 +206,9 @@ export default {
       } = bootstrapLegacyGlobalDependencies(appConfig, builderConfig)
       ui.isConfigured = true
 
-      // update this.state to expose permissions, etc
-      lodash.merge(this.state, appContext)
-      lodash.merge(this.state.audio, audio)
+      // expose permissions, etc (this used to be merged into the Vuex root state)
+      lodash.merge(useAppContextStore().$state, appContext)
+      lodash.merge(useAudioStore().$state, audio)
 
       // todo: audio recording feature is likely to be unavailable for standalone app - How do we want to isolate these?
       set(app, 'audioChoice.audioLibrary', audio.library)
@@ -212,7 +219,8 @@ export default {
         validationResults: uiOverrides.originalValidationResults,
       }))
     },
-    setWorkingTree(state, {tree: treeData}) {
+    setWorkingTree({tree: treeData}) {
+      const state = this.$state
       const tree = new app.Tree(treeData)
       /** @property app.tree
        *  @deprecated We'll only need this until we've eradicated references in legacy. */
@@ -220,54 +228,63 @@ export default {
       state.tree = tree.attributes
     },
 
-    setDesignerWorkspaceHeight({tree, ui}, {height}) {
+    setDesignerWorkspaceHeight({height}) {
+      const {tree, ui} = this.$state
       ui.designerWorkspaceHeight = height
     },
 
-    setSelectedBlock({tree, ui}, {jsKey}) {
+    setSelectedBlock({jsKey}) {
+      const {tree, ui} = this.$state
       ui.selectedBlock = jsKey || ''
     },
 
-    deselectBlocks({ui}) {
+    deselectBlocks() {
+      const {ui} = this.$state
       ui.selectedBlock = ''
     },
 
-    updateTreeDetailsWith({tree, ui}, {key, value}) {
+    updateTreeDetailsWith({key, value}) {
+      const {tree, ui} = this.$state
       tree.details[key] = value
     },
 
-    updateBlockCustomDataFor({tree, ui}, {jsKey, key, value}) {
+    updateBlockCustomDataFor({jsKey, key, value}) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
-      Vue.set(block.customData, key, value)
+      block.customData[key] = value
     },
 
-    updateBlockCustomDataWithNestedKeyFor({tree, ui}, {jsKey, nestedKey, value}) {
+    updateBlockCustomDataWithNestedKeyFor({jsKey, nestedKey, value}) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
       const customData = lodash.cloneDeep(block.customData)
       lodash.set(customData, nestedKey, value)
       block.customData = customData
     },
 
-    updateBlockUiDataFor({tree, ui}, {jsKey, key, value}) {
+    updateBlockUiDataFor({jsKey, key, value}) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
-      Vue.set(block.uiData, key, value)
+      block.uiData[key] = value
     },
 
-    updateMaxNumericDigits({tree, ui}, {value}) {
+    updateMaxNumericDigits({value}) {
+      const {tree, ui} = this.$state
       const selectedBlock = lodash.find(tree.blocks, {jsKey: ui.selectedBlock})
-      Vue.set(selectedBlock, 'customData.maxNumericDigits', value)
+      selectedBlock['customData.maxNumericDigits'] = value
     },
 
-    updateBlockContentFor({tree, ui}, {
+    updateBlockContentFor({
       type, langId, jsKey, value,
     }) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
       // social has nested text content
       if (type === 'social') {
         if (!block.socialContent[langId]) {
-          Vue.set(block.socialContent, langId, {})
+          block.socialContent[langId] = {}
         }
-        Vue.set(block.socialContent[langId], 'text', value)
+        block.socialContent[langId]['text'] = value
       } else {
         block[`${type}Content`] = {
           ...block[`${type}Content`],
@@ -276,42 +293,46 @@ export default {
       }
     },
 
-    updateBlockFileContentFor({tree, ui}, {
+    updateBlockFileContentFor({
       langId, jsKey, fileUrl, fileId, fileType, mimeType, contentType,
     }) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
 
       const content = lodash.get(block, `${contentType}Content`)
       if (content[langId] === undefined) {
-        Vue.set(content, langId, {})
+        content[langId] = {}
       }
-      Vue.set(content[langId], 'fileUrl', fileUrl)
-      Vue.set(content[langId], 'fileId', fileId)
-      Vue.set(content[langId], 'fileType', fileType)
-      Vue.set(content[langId], 'mimeType', mimeType)
+      content[langId]['fileUrl'] = fileUrl
+      content[langId]['fileId'] = fileId
+      content[langId]['fileType'] = fileType
+      content[langId]['mimeType'] = mimeType
     },
 
-    updateBlockFileContentForAllLanguages({tree, ui}, {
+    updateBlockFileContentForAllLanguages({
       jsKey, fileUrl, fileId, fileType, mimeType, contentType,
     }) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
 
       const content = lodash.get(block, `${contentType}Content`)
 
-      Vue.set(content, 'allLanguagesFileUrl', fileUrl)
-      Vue.set(content, 'allLanguagesFileId', fileId)
-      Vue.set(content, 'allLanguagesFileType', fileType)
-      Vue.set(content, 'allLanguagesMimeType', mimeType)
+      content['allLanguagesFileUrl'] = fileUrl
+      content['allLanguagesFileId'] = fileId
+      content['allLanguagesFileType'] = fileType
+      content['allLanguagesMimeType'] = mimeType
     },
 
-    initBlockAutoGenStateFor({tree, ui}, {type, jsKey}) {
+    initBlockAutoGenStateFor({type, jsKey}) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
-      Vue.set(block, `${type}AutogenLangs`, [])
+      block[`${type}AutogenLangs`] = []
     },
 
-    updateBlockAutoGenStateFor({tree, ui}, {
+    updateBlockAutoGenStateFor({
       type, langId, jsKey, value: enable,
     }) {
+      const {tree, ui} = this.$state
       const block = lodash.find(tree.blocks, {jsKey})
       const i = block[`${type}AutogenLangs`].indexOf(+langId)
       const absent = i === -1
@@ -323,50 +344,60 @@ export default {
       }
     },
 
-    updateReviewedStateFor({tree, ui}, {langId, jsKey, value}) {
+    updateReviewedStateFor({langId, jsKey, value}) {
+      const {tree, ui} = this.$state
       const {customData: data} = lodash.find(tree.blocks, {jsKey})
       data.reviewed[langId] = value
     },
 
-    updateIsEditable({ui}, {value}) {
+    updateIsEditable({value}) {
+      const {ui} = this.$state
       ui.isEditable = value
     },
 
-    addEnabledFeature({ui}, {value}) {
+    addEnabledFeature({value}) {
+      const {ui} = this.$state
       if (ui.enabledFeatures.indexOf(value) < 0) {
         ui.enabledFeatures.push(value)
       }
     },
 
-    removeEnabledFeature({ui}, {value}) {
+    removeEnabledFeature({value}) {
+      const {ui} = this.$state
       if (ui.enabledFeatures.indexOf(value) > -1) {
         ui.enabledFeatures = ui.enabledFeatures.filter((item) => item !== value)
       }
     },
 
-    setContentTypeEnabled({tree}, {contentType, isEnabled}) {
+    setContentTypeEnabled({contentType, isEnabled}) {
+      const {tree} = this.$state
       tree[`has${lodash.upperFirst(contentType)}`] = +isEnabled
     },
 
-    addSubscriberPropertyField({ui}, {property}) {
+    addSubscriberPropertyField({property}) {
+      const {ui} = this.$state
       ui.subscriberPropertyFields.push(property)
     },
 
-    addContactGroup({ui}, {group}) {
+    addContactGroup({group}) {
+      const {ui} = this.$state
       ui.groups.push(group)
     },
 
-    setTreeUpdateConflictStatus(state, {treeUpdateConflict}) {
+    setTreeUpdateConflictStatus({treeUpdateConflict}) {
+      const state = this.$state
       state.ui.treeUpdateConflict = treeUpdateConflict
     },
 
-    setInteractionTotals(state, {interactionTotals}) {
-      Vue.set(state.ui, 'interactionTotals', interactionTotals)
+    setInteractionTotals({interactionTotals}) {
+      const state = this.$state
+      state.ui['interactionTotals'] = interactionTotals
     },
   },
 
   actions: {
-    async validateAndAddOrgLanguage({dispatch, commit}, {persistRoute, language}) {
+    async validateAndAddOrgLanguage({persistRoute, language}) {
+      const {dispatch, commit} = legacyContext(this, {namespaced: false})
       const validationErrors = await dispatch('validation/validate_new_language', {language}, {root: true})
       if (!validationErrors.isValid) {
         return false
@@ -387,7 +418,8 @@ export default {
         return false
       }
     },
-    initializeTreeModel({dispatch, state: {ui: {isTreeImport}}}) {
+    initializeTreeModel() {
+      const {dispatch, state: {ui: {isTreeImport}}} = legacyContext(this, {namespaced: false})
       require('./10-trees-model')
       // todo: this is also included via `../public/dist/js/legacy/trees` on tree-builder
       //       but we don't include that beast in storybook b/c of global dependency hierarchy
@@ -402,13 +434,15 @@ export default {
     },
 
     // @note - these are the only actions that are outside the realm of an existing tree.
-    initializeTreeModelFromOriginalTreeJson({commit, dispatch, state: {ui}}) {
+    initializeTreeModelFromOriginalTreeJson() {
+      const {commit, dispatch, state: {ui}} = legacyContext(this, {namespaced: false})
       commit('setWorkingTree', {tree: ui.originalTreeJson})
       // => this kinda sucks, because now we're dispatching vuex notifications for all these upgrades
       dispatch('upgradeTreeModel')
     },
 
-    initializeTreeModelFromImport({commit, dispatch, state: {ui}}) {
+    initializeTreeModelFromImport() {
+      const {commit, dispatch, state: {ui}} = legacyContext(this, {namespaced: false})
       const schema = app.Tree.createJsonSchemaFor(
         _.pluck(ui.languages, 'id'),
         _.keys(ui.blockClasses),
@@ -431,14 +465,15 @@ export default {
       }
     },
 
-    async attemptImportPersistence({
-                                     dispatch, state: {
-        ui, ui: {
-          isTreeImport,
-          originalTreeJsonValidationResults,
+    async attemptImportPersistence() {
+      const {
+        dispatch, state: {
+          ui, ui: {
+            isTreeImport,
+            originalTreeJsonValidationResults,
+          },
         },
-      },
-                                   }) {
+      } = legacyContext(this, {namespaced: false})
       const hasImportValidationErrors = !!originalTreeJsonValidationResults
       if (!isTreeImport || hasImportValidationErrors) {
         return
@@ -456,7 +491,8 @@ export default {
       app.tree.upgrade()
     },
 
-    discoverTallestBlockForDesignerWorkspaceHeight({commit, dispatch, state}, {buffer = 350, aboveTallest}) {
+    discoverTallestBlockForDesignerWorkspaceHeight({buffer = 350, aboveTallest}) {
+      const {commit, dispatch, state} = legacyContext(this, {namespaced: false})
       const
         initialHeight = aboveTallest ? app.tree.getTallestBlockPosition() : 0
       const minHeight = 1000
@@ -465,11 +501,13 @@ export default {
       commit('setDesignerWorkspaceHeight', {height})
     },
 
-    uiChanged(context, {msg}) {
+    uiChanged({msg}) {
+      const context = legacyContext(this, {namespaced: false})
       console.log('app.ui.change [via vuex.trees.uiChanged]', msg)
     },
 
-    async attemptSaveTree({dispatch, getters: {hasChanges, isFeatureTreeSaveEnabled}, state: {ui}}) {
+    async attemptSaveTree() {
+      const {dispatch, getters: {hasChanges, isFeatureTreeSaveEnabled}, state: {ui}} = legacyContext(this, {namespaced: false})
       if (!ui.isEditable || !hasChanges) {
         console.info('trees', 'Decided against unnecessary tree save!')
         // non-promise response implies no in-flight request -- aka no-op.
@@ -516,7 +554,8 @@ export default {
      *            ValidationResults
      * @returns {Promise<array>} a Promise that will return an array of the validation results.
      */
-    async validateTree({dispatch, state: {tree}}) {
+    async validateTree() {
+      const {dispatch, state: {tree}} = legacyContext(this, {namespaced: false})
       const validate = lodash.get(global.__TREE_FEATURES__, 'validation.validate')
       if (validate) {
         await validate(tree)
@@ -541,7 +580,8 @@ export default {
       // throw new ValidationError([])
     },
 
-    setDefaultBlockRepeatValues({commit, dispatch, state: {tree}}, {jsKey, values: defaults}) {
+    setDefaultBlockRepeatValues({jsKey, values: defaults}) {
+      const {commit, dispatch, state: {tree}} = legacyContext(this, {namespaced: false})
       const block = lodash.find(tree.blocks, {jsKey})
 
       for (const key in defaults) {
@@ -549,9 +589,10 @@ export default {
       }
     },
 
-    updateTextContent({commit}, {
+    updateTextContent({
       type, jsKey, langId, value, disableAutoGen,
     }) {
+      const {commit} = legacyContext(this, {namespaced: false})
       commit('updateBlockContentFor', {
         type, jsKey, langId, value,
       })
@@ -561,7 +602,8 @@ export default {
       commit('updateReviewedStateFor', {jsKey, langId, value: false})
     },
 
-    setContentFromQuestionText({commit, dispatch, state: {tree}}, {jsKey}) {
+    setContentFromQuestionText({jsKey}) {
+      const {commit, dispatch, state: {tree}} = legacyContext(this, {namespaced: false})
       const block = lodash.find(tree.blocks, {jsKey})
 
       let generatedText = block.customData.title
@@ -648,7 +690,8 @@ export default {
       }
     },
 
-    setBlockNumConnections({commit, dispatch, state}, {value: newNumConnections, jsKey}) {
+    setBlockNumConnections({value: newNumConnections, jsKey}) {
+      const {commit, dispatch, state} = legacyContext(this, {namespaced: false})
       console.debug('vuex.trees', 'setBlockNumConnections', newNumConnections, jsKey)
 
       // Remove any connection elements connected to the block
@@ -711,7 +754,8 @@ export default {
       app.ui.change('Changed number of block connections.')
     },
 
-    setMcqOutputNames({commit, dispatch, state: {tree}}, {jsKey}) {
+    setMcqOutputNames({jsKey}) {
+      const {commit, dispatch, state: {tree}} = legacyContext(this, {namespaced: false})
       console.debug('vuex.trees', 'setMcqOutputNames', jsKey)
 
       const block = lodash.find(tree.blocks, {jsKey})
@@ -742,7 +786,8 @@ export default {
       dispatch('setBlockNumConnections', {jsKey, value: outputNames.length})
     },
 
-    setMcqSidebarFieldLabels({commit, dispatch, state: {tree}}, {jsKey}) {
+    setMcqSidebarFieldLabels({jsKey}) {
+      const {commit, dispatch, state: {tree}} = legacyContext(this, {namespaced: false})
       const block = lodash.find(tree.blocks, {jsKey})
 
       if (!block || !isMCQBlock(block)) {
@@ -766,7 +811,8 @@ export default {
       commit('updateBlockUiDataFor', {jsKey, key: 'fieldLabels', value: fieldLabels})
     },
 
-    addSubscriberPropertyField({commit, dispatch, state}, {displayLabel, dataType, choices}) {
+    addSubscriberPropertyField({displayLabel, dataType, choices}) {
+      const {commit, dispatch, state} = legacyContext(this, {namespaced: false})
       return axios.post(routeFrom('trees.addSubscriberPropertyField', null, state.ui.routes), {displayLabel, dataType, choices})
         .then((response) => {
           lodash.filter(choices, (c) => !!c.value)
@@ -775,13 +821,13 @@ export default {
         })
     },
 
-    setTreeUpdateConflictStatus({commit}, payload) {
+    setTreeUpdateConflictStatus(payload) {
+      const {commit} = legacyContext(this, {namespaced: false})
       commit('setTreeUpdateConflictStatus', payload)
     },
 
-    async fetchInteractionTotals({
-                                   state, commit, dispatch, getters,
-                                 }, {startDate, endDate}) {
+    async fetchInteractionTotals({startDate, endDate}) {
+      const { state, commit, dispatch, getters, } = legacyContext(this, {namespaced: false})
       if (!getters.isFeatureUpdateInteractionTotalsEnabled) {
         console.info('Feature `updateInteractionTotals` is disabled')
         return
@@ -797,6 +843,14 @@ export default {
     },
   },
 }
+
+export const useTreesStore = defineStore('trees', {
+  state: legacyModule.state,
+  getters: legacyModule.getters,
+  actions: toPiniaActions(legacyModule.mutations, legacyModule.actions),
+})
+
+export default useTreesStore
 
 const getChoiceKeyPressesFor = (block) => {
   const keypresses = block.customData.choiceKeypresses

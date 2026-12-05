@@ -1,6 +1,5 @@
 import {ILanguage} from '@floip/flow-runner/dist/flow-spec/ILanguage'
-import {ActionTree, GetterTree, MutationTree} from 'vuex'
-import {IRootState} from '@/store'
+import {defineStore} from 'pinia'
 import {IBlock, IContainer, IContext} from '@floip/flow-runner'
 import {cloneDeep, difference, differenceWith, find, findIndex, get, isEmpty, isEqual, join, keys, reject, set, uniq} from 'lodash'
 import {ErrorObject} from 'ajv'
@@ -16,6 +15,11 @@ import {
   getPropertyBlocks,
   updateResourcesForLanguageMatch,
 } from '../utils/importHelpers'
+import {useValidationStore} from '@/store/validation'
+import {useTreesStore} from '@/store/trees/trees'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ImportStoreContext = IImportState & {$state: IImportState} & Record<string, any>
 
 // AJV keywords considered as important errors which should block an import
 const TRUE_AJV_ERROR_KEY_WORDS = ['required', 'additionalProperties', 'minItems', 'error', 'backend_error']
@@ -25,79 +29,87 @@ const TRUE_AJV_ERROR_DATA_PATH_PART = [
   'uuid',
 ]
 
-export const getters: GetterTree<IImportState, IRootState> = {
-  flowSpecVersion: (state) => state.flowSpecVersion,
-  hasSomethingToImport: (state) => !isEmpty(state.flowJsonText),
-  languagesMissing: (state) => !isEmpty(state.missingLanguages),
-  propertiesMissing: (state) => !isEmpty(state.missingProperties),
-  groupsMissing: (state) => !isEmpty(state.missingGroups),
-  isSafeToImport: (state, getters) => Array.isArray(getters.containerImportValidationTrueErrors)
-    && getters.containerImportValidationTrueErrors.length === 0
-    && getters.languagesMissing === false
-    && getters.propertiesMissing === false
-    && getters.groupsMissing === false,
-  hasWarnings: (state, getters) => getters.containerImportValidationWarningErrors !== undefined
-    && getters.containerImportValidationWarningErrors.length > 0,
-  containerImportValidationTrueErrors: (state, getters) => getters.containerImportValidationErrors?.filter(
+export const getters = {
+  hasSomethingToImport: (state: IImportState) => !isEmpty(state.flowJsonText),
+  languagesMissing: (state: IImportState) => !isEmpty(state.missingLanguages),
+  propertiesMissing: (state: IImportState) => !isEmpty(state.missingProperties),
+  groupsMissing: (state: IImportState) => !isEmpty(state.missingGroups),
+  isSafeToImport(this: ImportStoreContext): boolean {
+    return Array.isArray(this.containerImportValidationTrueErrors)
+      && this.containerImportValidationTrueErrors.length === 0
+      && this.languagesMissing === false
+      && this.propertiesMissing === false
+      && this.groupsMissing === false
+  },
+  hasWarnings(this: ImportStoreContext): boolean {
+    return this.containerImportValidationWarningErrors !== undefined
+      && this.containerImportValidationWarningErrors.length > 0
+  },
+  containerImportValidationTrueErrors(this: ImportStoreContext): ErrorObject[] {
+    return this.containerImportValidationErrors?.filter(
     (ajvError: ErrorObject) => TRUE_AJV_ERROR_KEY_WORDS.includes(ajvError.keyword)
       || TRUE_AJV_ERROR_DATA_PATH_PART.some((pathPart) => ajvError.dataPath.includes(pathPart)),
-  ),
-  containerImportValidationWarningErrors: (state, getters) => getters.containerImportValidationErrors?.filter(
+    )
+  },
+  containerImportValidationWarningErrors(this: ImportStoreContext): ErrorObject[] {
+    return this.containerImportValidationErrors?.filter(
     (ajvError: ErrorObject) => !TRUE_AJV_ERROR_KEY_WORDS.includes(ajvError.keyword)
       && !TRUE_AJV_ERROR_DATA_PATH_PART.some((pathPart) => ajvError.dataPath.includes(pathPart)),
-    ),
-  containerImportValidationErrors: (state, getters, rootState) => rootState['validation'].validationStatuses?.container_import?.ajvErrors ?? [],
+    )
+  },
+  containerImportValidationErrors(): ErrorObject[] {
+    return useValidationStore().validationStatuses?.container_import?.ajvErrors ?? []
+  },
 }
 
-export const mutations: MutationTree<IImportState> = {
-  setUpdating(state, updatingStatus) {
-    state.updating = updatingStatus
+export const mutations = {
+  setUpdating(this: ImportStoreContext, updatingStatus: any) {
+    this.updating = updatingStatus
   },
-  baseReset(state) {
-    state.flowContainer = null
-    state.flowJsonText = ''
-    state.flowSpecVersion = undefined
-    state.propertyBlocks = []
-    state.groupBlocks = []
+  baseReset(this: ImportStoreContext) {
+    this.flowContainer = null
+    this.flowJsonText = ''
+    this.flowSpecVersion = undefined
+    this.propertyBlocks = []
+    this.groupBlocks = []
   },
-  resetLanguageMatching(state) {
-    state.matchingLanguages = []
-    state.missingLanguages = []
-    state.existingLanguagesWithoutMatch = []
+  resetLanguageMatching(this: ImportStoreContext) {
+    this.matchingLanguages = []
+    this.missingLanguages = []
+    this.existingLanguagesWithoutMatch = []
   },
-  resetPropertyMatching(state) {
-    state.matchingLanguages = []
-    state.blocksMissingProperties = {}
-    state.missingProperties = []
-    state.existingPropertiesWithoutMatch = []
+  resetPropertyMatching(this: ImportStoreContext) {
+    this.matchingLanguages = []
+    this.blocksMissingProperties = {}
+    this.missingProperties = []
+    this.existingPropertiesWithoutMatch = []
   },
-  resetGroupMatching(state) {
-    state.matchingGroups = []
-    state.blocksMissingGroups = {}
-    state.missingGroups = []
-    state.existingGroupsWithoutMatch = []
+  resetGroupMatching(this: ImportStoreContext) {
+    this.matchingGroups = []
+    this.blocksMissingGroups = {}
+    this.missingGroups = []
+    this.existingGroupsWithoutMatch = []
   },
-  addMissingLanguage(state, language) {
-    state.missingLanguages.push(language)
+  addMissingLanguage(this: ImportStoreContext, language: any) {
+    this.missingLanguages.push(language)
   },
-  setMissingLanguages(state, languages) {
-    state.missingLanguages = languages
+  setMissingLanguages(this: ImportStoreContext, languages: any) {
+    this.missingLanguages = languages
   },
-  setMatchingLanguages(state, languages) {
-    state.matchingLanguages = languages
+  setMatchingLanguages(this: ImportStoreContext, languages: any) {
+    this.matchingLanguages = languages
   },
-  setExistingLanguagesWithoutMatch(state, languages) {
-    state.existingLanguagesWithoutMatch = languages
+  setExistingLanguagesWithoutMatch(this: ImportStoreContext, languages: any) {
+    this.existingLanguagesWithoutMatch = languages
   },
   /**
    * Set languages for the 1st flow
    * Imports can only contain 01 flow.
-   * @param state
    * @param languages
    */
-  setImportedFlowLanguages(state, languages) {
-    if (state.flowContainer) {
-      state.flowContainer.flows[0].languages = languages
+  setImportedFlowLanguages(this: ImportStoreContext, languages: any) {
+    if (this.flowContainer) {
+      this.flowContainer.flows[0].languages = languages
     } else {
       throw new Error('flowContainer is not set')
     }
@@ -105,214 +117,212 @@ export const mutations: MutationTree<IImportState> = {
   /**
    * Set resources for the 1st flow
    * Imports can only contain 01 flow.
-   * @param state
    * @param resources
    */
-  setImportedFlowResources(state, resources) {
-    if (state.flowContainer) {
-      state.flowContainer.flows[0].resources = resources
+  setImportedFlowResources(this: ImportStoreContext, resources: any) {
+    if (this.flowContainer) {
+      this.flowContainer.flows[0].resources = resources
     } else {
       throw new Error('flowContainer is not set')
     }
   },
-  addFlowLanguage(state, language) {
-    if (state.flowContainer) {
-      state.flowContainer.flows[0].languages.push(language)
+  addFlowLanguage(this: ImportStoreContext, language: any) {
+    if (this.flowContainer) {
+      this.flowContainer.flows[0].languages.push(language)
     } else {
       throw new Error('flowContainer is not set')
     }
   },
-  setFlowJsonText(state, text) {
-    state.flowJsonText = text
+  setFlowJsonText(this: ImportStoreContext, text: any) {
+    this.flowJsonText = text
   },
-  setFlowContainer(state, flowContainer) {
-    state.flowContainer = flowContainer
+  setFlowContainer(this: ImportStoreContext, flowContainer: any) {
+    this.flowContainer = flowContainer
   },
-  setFlowContainerBlocks(state, blocks) {
-    if (state.flowContainer) {
-      set(state.flowContainer, 'flows[0].blocks', blocks)
+  setFlowContainerBlocks(this: ImportStoreContext, blocks: any) {
+    if (this.flowContainer) {
+      set(this.flowContainer as object, 'flows[0].blocks', blocks)
     }
   },
-  setFlowSpecVersion(state, version) {
-    state.flowSpecVersion = version
+  setFlowSpecVersion(this: ImportStoreContext, version: any) {
+    this.flowSpecVersion = version
   },
-  setGroupBlocks(state, groupBlocks) {
-    state.groupBlocks = groupBlocks
+  setGroupBlocks(this: ImportStoreContext, groupBlocks: any) {
+    this.groupBlocks = groupBlocks
   },
-  setPropertyBlocks(state, propertyBlocks) {
-    state.propertyBlocks = propertyBlocks
+  setPropertyBlocks(this: ImportStoreContext, propertyBlocks: any) {
+    this.propertyBlocks = propertyBlocks
   },
-  setBlocksMissingProperties(state, blocksMissingProperties) {
-    state.blocksMissingProperties = blocksMissingProperties
+  setBlocksMissingProperties(this: ImportStoreContext, blocksMissingProperties: any) {
+    this.blocksMissingProperties = blocksMissingProperties
   },
-  setMissingProperties(state, missingProperties) {
-    state.missingProperties = missingProperties
+  setMissingProperties(this: ImportStoreContext, missingProperties: any) {
+    this.missingProperties = missingProperties
   },
-  setMatchingProperties(state, matchingProperties) {
-    state.matchingProperties = matchingProperties
+  setMatchingProperties(this: ImportStoreContext, matchingProperties: any) {
+    this.matchingProperties = matchingProperties
   },
-  setExistingPropertiesWithoutMatch(state, existingPropertiesWithoutMatch) {
-    state.existingPropertiesWithoutMatch = existingPropertiesWithoutMatch
+  setExistingPropertiesWithoutMatch(this: ImportStoreContext, existingPropertiesWithoutMatch: any) {
+    this.existingPropertiesWithoutMatch = existingPropertiesWithoutMatch
   },
-  setBlocksMissingGroups(state, blocksMissingGroups) {
-    state.blocksMissingGroups = blocksMissingGroups
+  setBlocksMissingGroups(this: ImportStoreContext, blocksMissingGroups: any) {
+    this.blocksMissingGroups = blocksMissingGroups
   },
-  setMissingGroups(state, missingGroups) {
-    state.missingGroups = missingGroups
+  setMissingGroups(this: ImportStoreContext, missingGroups: any) {
+    this.missingGroups = missingGroups
   },
-  setMatchingGroups(state, matchingGroups) {
-    state.matchingGroups = matchingGroups
+  setMatchingGroups(this: ImportStoreContext, matchingGroups: any) {
+    this.matchingGroups = matchingGroups
   },
-  setExistingGroupsWithoutMatch(state, existingGroupsWithoutMatch) {
-    state.existingGroupsWithoutMatch = existingGroupsWithoutMatch
+  setExistingGroupsWithoutMatch(this: ImportStoreContext, existingGroupsWithoutMatch: any) {
+    this.existingGroupsWithoutMatch = existingGroupsWithoutMatch
   },
 }
 
-export const actions: ActionTree<IImportState, IRootState> = {
-  async setFlowJson({commit, state, getters, dispatch}, value: string) {
-    commit('validation/resetValidationStatuses', {key: 'container_import'}, {root: true})
-    commit('setFlowJsonText', value)
+export const actions = {
+  async setFlowJson(this: ImportStoreContext, value: string) {
+    useValidationStore().resetValidationStatuses({key: 'container_import'})
+    this.setFlowJsonText(value)
     let flowContainer
     try {
       // check valid json
-      flowContainer = JSON.parse(state.flowJsonText)
+      flowContainer = JSON.parse(this.flowJsonText)
     } catch (e) {
-      commit('resetLanguageMatching')
-      commit('resetPropertyMatching')
-      commit('resetGroupMatching')
+      this.resetLanguageMatching()
+      this.resetPropertyMatching()
+      this.resetGroupMatching()
     }
 
-    const hasProgrammaticError = await dispatch('validate_containerImportWithProgrammaticLogic', {
+    const hasProgrammaticError = await this.validate_containerImportWithProgrammaticLogic({
       key: 'container_import',
       flowContainer,
     })
     if (hasProgrammaticError === false) {
       return
     } else {
-      const validationErrors = await dispatch('validation/validate_containerImport', {flowContainer}, {root: true})
+      const validationErrors = await useValidationStore().validate_containerImport({flowContainer})
 
       if (flowContainer !== undefined) {
-        commit('setFlowSpecVersion', flowContainer?.specification_version)
+        this.setFlowSpecVersion(flowContainer?.specification_version)
       }
     }
 
-    if (getters.isSafeToImport === false) {
+    if (this.isSafeToImport === false) {
       return
     }
 
     //We know it's valid JSON at least. Let's display it correctly formatted
-    commit('setFlowJsonText', JSON.stringify(flowContainer, null, 2))
+    this.setFlowJsonText(JSON.stringify(flowContainer, null, 2))
 
     // Try to fix the imported container
-    const oldFlowContainer = cloneDeep(state.flowContainer)
+    const oldFlowContainer = cloneDeep(this.flowContainer)
     const newFlowContainer = cloneDeep(flowContainer)
-    commit('setFlowContainer', flowContainer)
+    this.setFlowContainer(flowContainer)
 
     if (detectedLanguageChanges({flowContainer: newFlowContainer, oldFlowContainer})) {
-      await dispatch('tryToFixLanguages', state.flowContainer)
+      await this.tryToFixLanguages(this.flowContainer)
     }
     // matching on "property_key" == "name" in builder.config.json
     const newPropertyBlocks = getPropertyBlocks(flowContainer)
-    if (detectedPropertyChanges({newPropertyBlocks, oldPropertyBlocks: state.propertyBlocks})) {
-      commit('setPropertyBlocks', newPropertyBlocks)
-      await dispatch('tryToFixProperties', state.propertyBlocks)
+    if (detectedPropertyChanges({newPropertyBlocks, oldPropertyBlocks: this.propertyBlocks})) {
+      this.setPropertyBlocks(newPropertyBlocks)
+      await this.tryToFixProperties(this.propertyBlocks)
     }
     // matching on "group_key" == "id" in builder.config.json
     const newGroupBlocks = getGroupBlocks(flowContainer)
-    if (detectedGroupChanges({newGroupBlocks, oldGroupBlocks: state.groupBlocks})) {
-      commit('setGroupBlocks', newGroupBlocks)
-      await dispatch('tryToFixGroups', state.groupBlocks)
+    if (detectedGroupChanges({newGroupBlocks, oldGroupBlocks: this.groupBlocks})) {
+      this.setGroupBlocks(newGroupBlocks)
+      await this.tryToFixGroups(this.groupBlocks)
     }
-    commit('setFlowJsonText', JSON.stringify(state.flowContainer, null, 2))
+    this.setFlowJsonText(JSON.stringify(this.flowContainer, null, 2))
   },
   async validate_containerImportWithProgrammaticLogic(
-    {state, commit, getters, rootState, rootGetters},
+    this: ImportStoreContext,
     {key, flowContainer}: { key: string, flowContainer: IContainer },
   ): Promise<Boolean> {
     const dataPath = '/container'
     // we provide a keyword 'error' in ajvError to tell our error handler this should not be ignored (not like `pattern` keyword)
     const keyword = 'error'
     if (flowContainer === undefined) {
-      commit('validation/pushAjvErrorToValidationStatuses', {
+      useValidationStore().pushAjvErrorToValidationStatuses({
         key,
         ajvError: {dataPath, keyword, message: Lang.trans('flow-builder-validation.invalid-json-provided')} as ErrorObject,
-      }, {root: true})
+      })
       return false
     } else {
       let isValid = true
       // We have a valid json file
       if (flowContainer.flows === undefined || flowContainer.flows?.length === 0) {
-        commit('validation/pushAjvErrorToValidationStatuses', {
+        useValidationStore().pushAjvErrorToValidationStatuses({
           key,
           ajvError: {dataPath, keyword, message: Lang.trans('flow-builder-validation.container-flow-is-empty')} as ErrorObject,
-        }, {root: true})
+        })
         isValid = false
       }
 
-      const supportedSpecVersions = rootGetters?.supportedFlowSpecVersionsForImport
+      const supportedSpecVersions = useTreesStore().supportedFlowSpecVersionsForImport
       if (supportedSpecVersions === undefined
-        || !Array.isArray(supportedSpecVersions)
-        || (Array.isArray(supportedSpecVersions) && supportedSpecVersions === [])) {
+        || !Array.isArray(supportedSpecVersions)) {
         throw new Error('Please set the supportedFlowSpecVersionsForImport in flow config')
       }
 
       if (supportedSpecVersions.includes(flowContainer.specification_version) === false) {
-        commit('validation/pushAjvErrorToValidationStatuses', {
+        useValidationStore().pushAjvErrorToValidationStatuses({
           key,
           ajvError: {
             dataPath,
             keyword,
             message: `${Lang.trans('flow-builder-validation.non-supported-spec-version')}: ${flowContainer.specification_version}`,
           } as ErrorObject,
-        }, {root: true})
+        })
         isValid = false
       }
 
       const uploadedBlockTypes = uniq(get(flowContainer, 'flows[0].blocks', []).map((block: IBlock) => block.type))
-      const unsupportedBlockClasses = difference(uploadedBlockTypes, rootGetters.blockClasses)
+      const unsupportedBlockClasses = difference(uploadedBlockTypes, useTreesStore().blockClasses)
       if (!isEmpty(unsupportedBlockClasses) === true) {
         const unsupportedBlockClassesList = join(unsupportedBlockClasses, ', ')
-        commit('validation/pushAjvErrorToValidationStatuses', {
+        useValidationStore().pushAjvErrorToValidationStatuses({
           key,
           ajvError: {
             dataPath,
             keyword,
             message: `${Lang.trans('flow-builder-validation.unsupported-blocks-detected')}: ${unsupportedBlockClassesList}`,
           } as ErrorObject,
-        }, {root: true})
+        })
         isValid = false
       }
       return isValid
     }
     return true
   },
-  async tryToFixLanguages({state, commit, rootGetters}, flowContainer: IContext) {
+  async tryToFixLanguages(this: ImportStoreContext, flowContainer: IContext) {
     const uploadLanguages: ILanguage[] = get(flowContainer, 'flows[0].languages', [])
     const matchingLanguages: ILanguage[] = []
     if (uploadLanguages) {
       uploadLanguages.forEach((language) => {
-        const matchingLanguage = find(rootGetters.languages, (orgLanguage) => isEqual(orgLanguage, language))
+        const matchingLanguage = find(useTreesStore().languages, (orgLanguage) => isEqual(orgLanguage, language))
         if (!matchingLanguage) {
           // Unlike the others we don't reset this.
           // A previously unmatched language can only be fixed by updating or adding a language
-          commit('addMissingLanguage', language)
+          this.addMissingLanguage(language)
         } else {
           matchingLanguages.push(language)
         }
       })
-      commit('setMatchingLanguages', matchingLanguages)
+      this.setMatchingLanguages(matchingLanguages)
       // Update the languages so we use the org settings for things like id and orgId
-      commit('setImportedFlowLanguages', state.matchingLanguages)
-      commit('setExistingLanguagesWithoutMatch', differenceWith(rootGetters.languages, state.matchingLanguages, isEqual))
+      this.setImportedFlowLanguages(this.matchingLanguages)
+      this.setExistingLanguagesWithoutMatch(differenceWith(useTreesStore().languages, this.matchingLanguages, isEqual))
     }
   },
-  async tryToFixProperties({rootGetters, state, commit}, newPropertyBlocks: IBlock[]) {
+  async tryToFixProperties(this: ImportStoreContext, newPropertyBlocks: IBlock[]) {
     const matchingProperties: IContactPropertyMultipleChoice[] = []
-    const blocksMissingProperties = cloneDeep(state.blocksMissingProperties)
+    const blocksMissingProperties = cloneDeep(this.blocksMissingProperties)
     newPropertyBlocks.forEach((propertyBlock) => {
       const propertyIdentifier = get(propertyBlock, 'config.set_contact_property.property_key')
       if (propertyIdentifier) {
-        const matchingProperty = find(rootGetters.subscriberPropertyFields, (orgProperty) => isEqual(orgProperty.name, propertyIdentifier))
+        const matchingProperty = find(useTreesStore().subscriberPropertyFields, (orgProperty) => isEqual(orgProperty.name, propertyIdentifier))
         if (!matchingProperty) {
           // Unlike the others we don't reset this.
           // A previously unmatched property can only be fixed by updating or adding a language
@@ -328,28 +338,27 @@ export const actions: ActionTree<IImportState, IRootState> = {
         }
       }
     })
-    commit('setBlocksMissingProperties', blocksMissingProperties)
+    this.setBlocksMissingProperties(blocksMissingProperties)
 
-    commit(
-      'setMissingProperties',
-      keys(state.blocksMissingProperties).map((propertyIdentifier) => ({
+    this.setMissingProperties(
+      keys(this.blocksMissingProperties).map((propertyIdentifier) => ({
         name: propertyIdentifier,
-        blockIds: state.blocksMissingProperties[propertyIdentifier],
+        blockIds: this.blocksMissingProperties[propertyIdentifier],
       })),
     )
-    commit('setMatchingProperties', matchingProperties)
+    this.setMatchingProperties(matchingProperties)
     // Update the languages so we use the org settings for things like id and orgId
-    commit('setExistingPropertiesWithoutMatch', differenceWith(rootGetters.subscriberPropertyFields, state.matchingProperties, isEqual))
+    this.setExistingPropertiesWithoutMatch(differenceWith(useTreesStore().subscriberPropertyFields, this.matchingProperties, isEqual))
   },
 
-  async tryToFixGroups({rootGetters, state, commit}, newGroupBlocks: IBlock[]) {
+  async tryToFixGroups(this: ImportStoreContext, newGroupBlocks: IBlock[]) {
     const matchingGroups: IGroupOption[] = []
-    const blocksMissingGroups = cloneDeep(state.blocksMissingGroups)
+    const blocksMissingGroups = cloneDeep(this.blocksMissingGroups)
     newGroupBlocks.forEach((groupBlock) => {
       const groupIdentifier = get(groupBlock, 'config.group_key')
       const groupName = get(groupBlock, 'config.group_name')
       if (groupIdentifier) {
-        const matchingGroup = find(rootGetters.groups, (orgGroup) => (isEqual(orgGroup.id, groupIdentifier)
+        const matchingGroup = find(useTreesStore().groups, (orgGroup) => (isEqual(orgGroup.id, groupIdentifier)
           && isEqual(orgGroup.name, groupName)))
         if (!matchingGroup) {
           // Unlike the others we don't reset this.
@@ -363,28 +372,26 @@ export const actions: ActionTree<IImportState, IRootState> = {
         }
       }
     })
-    commit('setBlocksMissingGroups', blocksMissingGroups)
+    this.setBlocksMissingGroups(blocksMissingGroups)
 
-    commit(
-      'setMissingGroups',
-      keys(state.blocksMissingGroups).map((groupIdentifier) => ({id: groupIdentifier, ...state.blocksMissingGroups[groupIdentifier]})),
+    this.setMissingGroups(
+      keys(this.blocksMissingGroups).map((groupIdentifier) => ({id: groupIdentifier, ...this.blocksMissingGroups[groupIdentifier]})),
     )
-    commit('setMatchingGroups', matchingGroups)
+    this.setMatchingGroups(matchingGroups)
     // Update the languages so we use the org settings for things like id and orgId
-    commit('setExistingGroupsWithoutMatch', differenceWith(rootGetters.groups, state.matchingGroups, isEqual))
+    this.setExistingGroupsWithoutMatch(differenceWith(useTreesStore().groups, this.matchingGroups, isEqual))
   },
-  matchLanguage({commit, state, dispatch}, {oldLanguage, matchingNewLanguage}) {
-    commit('addFlowLanguage', matchingNewLanguage)
-    commit(
-      'setImportedFlowResources',
-      updateResourcesForLanguageMatch(get(state.flowContainer, 'flows.0.resources', []), oldLanguage.id, matchingNewLanguage.id),
+  matchLanguage(this: ImportStoreContext, {oldLanguage, matchingNewLanguage}: {oldLanguage: ILanguage, matchingNewLanguage: ILanguage}) {
+    this.addFlowLanguage(matchingNewLanguage)
+    this.setImportedFlowResources(
+      updateResourcesForLanguageMatch(get(this.flowContainer, 'flows.0.resources', []), oldLanguage.id, matchingNewLanguage.id),
     )
-    commit('setFlowJsonText', JSON.stringify(state.flowContainer, null, 2))
-    commit('setMissingLanguages', reject(state.missingLanguages, (language) => isEqual(language, oldLanguage)))
-    dispatch('tryToFixLanguages', state.flowContainer)
+    this.setFlowJsonText(JSON.stringify(this.flowContainer, null, 2))
+    this.setMissingLanguages(reject(this.missingLanguages, (language) => isEqual(language, oldLanguage)))
+    this.tryToFixLanguages(this.flowContainer)
   },
-  matchProperty({commit, state, dispatch}, {oldProperty, matchingNewProperty}) {
-    const blocks = cloneDeep(get(state.flowContainer, 'flows[0].blocks'))
+  matchProperty(this: ImportStoreContext, {oldProperty, matchingNewProperty}: {oldProperty: {name: string, blockIds: string[]}, matchingNewProperty: {name: string}}) {
+    const blocks = cloneDeep(get(this.flowContainer, 'flows[0].blocks'))
     if (!blocks) {
       return
     }
@@ -395,21 +402,21 @@ export const actions: ActionTree<IImportState, IRootState> = {
       }
       set(blocks, `${blockIndex}.config.set_contact_property.property_key`, matchingNewProperty.name)
     })
-    commit('setFlowContainerBlocks', blocks)
-    commit('setFlowJsonText', JSON.stringify(state.flowContainer, null, 2))
+    this.setFlowContainerBlocks(blocks)
+    this.setFlowJsonText(JSON.stringify(this.flowContainer, null, 2))
     // missingProperties gets updated again when we validate below
     const newBlocksMissingProperties: { [key: string]: string[] } = {}
-    commit('setBlocksMissingProperties', keys(state.blocksMissingProperties).reduce((newBlocksMissingProperties, propertyIdentifier) => {
+    this.setBlocksMissingProperties(keys(this.blocksMissingProperties).reduce((newBlocksMissingProperties, propertyIdentifier) => {
       if (oldProperty.name !== propertyIdentifier) {
-        newBlocksMissingProperties[propertyIdentifier] = state.blocksMissingProperties[propertyIdentifier]
+        newBlocksMissingProperties[propertyIdentifier] = this.blocksMissingProperties[propertyIdentifier]
       }
       return newBlocksMissingProperties
     }, newBlocksMissingProperties))
-    commit('setPropertyBlocks', getPropertyBlocks(state.flowContainer as IContext))
-    dispatch('tryToFixProperties', state.propertyBlocks)
+    this.setPropertyBlocks(getPropertyBlocks(this.flowContainer as IContext))
+    this.tryToFixProperties(this.propertyBlocks)
   },
-  matchGroup({commit, state, dispatch}, {oldGroup, matchingNewGroup}) {
-    const blocks = cloneDeep(get(state.flowContainer, 'flows[0].blocks'))
+  matchGroup(this: ImportStoreContext, {oldGroup, matchingNewGroup}: {oldGroup: {id: string, blockIds: string[]}, matchingNewGroup: IGroupOption}) {
+    const blocks = cloneDeep(get(this.flowContainer, 'flows[0].blocks'))
     if (!blocks) {
       return
     }
@@ -421,18 +428,18 @@ export const actions: ActionTree<IImportState, IRootState> = {
       set(blocks, `${blockIndex}.config.group_key`, matchingNewGroup.id)
       set(blocks, `${blockIndex}.config.group_name`, matchingNewGroup.name)
     })
-    commit('setFlowContainerBlocks', blocks)
-    commit('setFlowJsonText', JSON.stringify(state.flowContainer, null, 2))
+    this.setFlowContainerBlocks(blocks)
+    this.setFlowJsonText(JSON.stringify(this.flowContainer, null, 2))
     // missingGroups gets updated again when we validate below
     const newBlocksMissingGroups: { [key: string]: { group_name: string, blockIds: string[] } } = {}
-    commit('setBlocksMissingGroups', keys(state.blocksMissingGroups).reduce((newBlocksMissingGroups, groupIdentifier) => {
+    this.setBlocksMissingGroups(keys(this.blocksMissingGroups).reduce((newBlocksMissingGroups, groupIdentifier) => {
       if (oldGroup.id !== groupIdentifier) {
-        newBlocksMissingGroups[groupIdentifier] = state.blocksMissingGroups[groupIdentifier]
+        newBlocksMissingGroups[groupIdentifier] = this.blocksMissingGroups[groupIdentifier]
       }
       return newBlocksMissingGroups
     }, newBlocksMissingGroups))
-    commit('setGroupBlocks', getGroupBlocks(state.flowContainer as IContext))
-    dispatch('tryToFixGroups', state.groupBlocks)
+    this.setGroupBlocks(getGroupBlocks(this.flowContainer as IContext))
+    this.tryToFixGroups(this.groupBlocks)
   },
 }
 
@@ -476,10 +483,15 @@ export const stateFactory = (): IImportState => ({
   updating: false,
 })
 
-export default {
-  namespaced: true,
+export const useImportStore = defineStore('flow/import', {
   state: stateFactory,
   getters,
-  mutations,
-  actions,
-}
+  actions: {
+    ...mutations,
+    ...actions,
+  },
+})
+
+export type ImportStore = ReturnType<typeof useImportStore>
+
+export default useImportStore
