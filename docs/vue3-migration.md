@@ -224,3 +224,10 @@ vue-toastification 2's `useToast()` satisfies this interface; the dev app passes
 - `flow` is a required, typed prop on the flow editors.
 - Optional props stay optional; untyped Boolean props keep `undefined` as their default.
 - `IRootState` is exported as a type only; there is no Vuex root to read it from.
+- `GenericContactPropertyEditor`'s `disableExpressionInput`, `forceUsingBlockValue` and
+  `showCreateContactPropertyOption` are now typed Boolean. A bare attribute (`<x disable-expression-input>`)
+  used to pass `''`, which was falsy, and now passes `true`. voto5 binds them explicitly
+  (`Viamo_Core_OutputBlock.vue:20-21`), so it is unaffected.
+- Named class exports from `.vue` files (`export class ChoicesBuilder`, `export class TreeBuilderToolbar`, …)
+  are gone; import the default or the name from the package index. `<script setup>` components cannot be
+  subclassed.
