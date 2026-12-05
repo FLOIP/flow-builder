@@ -7,28 +7,16 @@
     v-html="html" />
 </template>
 
-<script lang="ts">
-import {defineComponent} from 'vue'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {markdownToHtml} from '@/lib/markdown'
 
-export const MarkdownView = defineComponent({
-  name: 'MarkdownView',
-  props: {
-    tag: {
-      type: String,
-      default: 'div',
-    },
-    markdown: {
-      type: String,
-      required: true,
-    },
-  },
-  computed: {
-    html(): string {
-      return markdownToHtml(this.markdown)
-    },
-  },
+const props = withDefaults(defineProps<{
+  tag?: string,
+  markdown: string,
+}>(), {
+  tag: 'div',
 })
 
-export default MarkdownView
+const html = computed(() => markdownToHtml(props.markdown))
 </script>

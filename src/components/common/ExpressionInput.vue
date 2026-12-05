@@ -19,23 +19,21 @@
         :placeholder="placeholder"
         :data-cy="cypressDataAttribute"
         @click="handleClick()"
-        @input="$emit('input', $event.target.value)" />
+        @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)" />
     </div>
     <div ref="suggest" />
     <slot />
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import AutoSuggest from '@avcs/autosuggest'
 import '@avcs/autosuggest/dropdown.css'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import {Getter, namespace} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-import {IFlow} from '@floip/flow-runner'
-import {ISubscriberPropertyField, ISuggestion} from '@/lib/types'
+import {computed, nextTick, onMounted, onUpdated, useTemplateRef} from 'vue'
+import {ISuggestion} from '@/lib/types'
 import {getSuggestions} from '@/lib/suggestions'
+import {useFlowStore} from '@/store/flow'
+import {useTreesStore} from '@/store/trees/trees'
 
 interface IAutoSuggest {
   dropdown: {
@@ -44,134 +42,134 @@ interface IAutoSuggest {
   },
 }
 
-const flowNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  label: string | number,
+  labelClass?: string,
+  placeholder?: string,
+  currentExpression?: string,
+  expressionIdentifier?: string | number | null,
+  rows?: number,
+  validState?: boolean | null,
+  prependText?: string,
+  disabled?: boolean,
+  disabledAutoComplete?: boolean,
+  cypressDataAttribute?: string,
+}>(), {
+  labelClass: 'text-primary',
+  placeholder: '',
+  currentExpression: undefined,
+  expressionIdentifier: null,
+  rows: 1,
+  validState: null,
+  prependText: '',
+  disabled: false,
+  disabledAutoComplete: false,
+  cypressDataAttribute: '',
+})
 
-@Component({})
-export class ExpressionInput extends mixins(Lang) {
-  @Prop({type: [String, Number], required: true}) readonly label!: string | number
-  @Prop({type: String, default: 'text-primary'}) readonly labelClass!: string
-  @Prop({type: String, default: ''}) readonly placeholder!: string
-  @Prop({type: String}) readonly currentExpression?: string
-  @Prop({type: [String, Number], default: null}) readonly expressionIdentifier!: string | number | null
-  @Prop({type: Number, default: 1}) readonly rows!: number
-  @Prop({type: Boolean, default: null}) readonly validState!: boolean|null
-  @Prop({type: String, default: ''}) readonly prependText!: string
-  @Prop({type: Boolean, default: false}) readonly disabled!: boolean
-  @Prop({type: Boolean, default: false}) readonly disabledAutoComplete!: boolean
-  @Prop({type: String, default: ''}) readonly cypressDataAttribute!: string
+const emit = defineEmits<{
+  'update:modelValue': [value: string],
+  commitExpressionChange: [value: string | {identifier: string | number, value: string}],
+}>()
 
-  suggest: IAutoSuggest = {} as IAutoSuggest
+const flow = useFlowStore()
+const trees = useTreesStore()
 
-  get autoSuggestDropdown(): HTMLElement {
-    return this.suggest.dropdown?.dropdown
-  }
+const inputRef = useTemplateRef<HTMLTextAreaElement>('input')
+const suggestRef = useTemplateRef<HTMLElement>('suggest')
 
-  get refAutoSuggestElement(): HTMLElement {
-    return this.$refs.suggest as HTMLElement
-  }
+let autoSuggest: IAutoSuggest = {} as IAutoSuggest
 
-  get refInputElement(): HTMLInputElement {
-    return this.$refs.input as HTMLInputElement
-  }
+const isInvalid = computed(() => props.validState === false)
 
-  get isInvalid(): boolean {
-    return this.validState === false
-  }
-
-  get expression(): string | undefined {
-    return this.currentExpression
-  }
-
-  set expression(value: string | undefined) {
+const expression = computed<string | undefined>({
+  get: () => props.currentExpression,
+  set: (value) => {
     if (value === undefined) {
       return
     }
-    if (this.expressionIdentifier === null) {
-      this.$emit('commitExpressionChange', value)
+    if (props.expressionIdentifier === null) {
+      emit('commitExpressionChange', value)
     } else {
-      this.$emit('commitExpressionChange', {
-        identifier: this.expressionIdentifier,
+      emit('commitExpressionChange', {
+        identifier: props.expressionIdentifier,
         value,
       })
     }
-  }
+  },
+})
 
-  get suggestions(): ISuggestion[] {
-    return getSuggestions({
-      blocks: this.activeFlow?.blocks ?? [],
-      subscriberPropertyFields: this.subscriberPropertyFields,
-    })
-  }
+const suggestions = computed<ISuggestion[]>(() => getSuggestions({
+  blocks: flow.activeFlow?.blocks ?? [],
+  subscriberPropertyFields: trees.subscriberPropertyFields,
+}))
 
-  /**
-   * Making sure we port the auto-suggest under desired dom
-   */
-  portAutoSuggestContent(): void {
-    // override position which came from AutoSuggest original code
-    this.autoSuggestDropdown.style.position = 'relative'
-    this.autoSuggestDropdown.style.left = '0px'
-    this.autoSuggestDropdown.style.top = '0px'
+/**
+ * Making sure we port the auto-suggest under desired dom
+ */
+function portAutoSuggestContent(): void {
+  const autoSuggestDropdown: HTMLElement = autoSuggest.dropdown?.dropdown
+  // override position which came from AutoSuggest original code
+  autoSuggestDropdown.style.position = 'relative'
+  autoSuggestDropdown.style.left = '0px'
+  autoSuggestDropdown.style.top = '0px'
 
-    const {width} = this.refInputElement.getBoundingClientRect()
-    this.autoSuggestDropdown.style.width = `${width}px`
-    this.suggest.dropdown.dropdownContent.style.width = `${width}px`
+  const {width} = inputRef.value!.getBoundingClientRect()
+  autoSuggestDropdown.style.width = `${width}px`
+  autoSuggest.dropdown.dropdownContent.style.width = `${width}px`
 
-    // move the created autoSuggestDropdown inside the desired dom
-    this.refAutoSuggestElement?.appendChild(this.autoSuggestDropdown)
-  }
-
-  /**
-   * Delay the portal to make sure AutoSuggest has finished the update.
-   */
-  debounce_portAutoSuggestContent(): void {
-    this.$nextTick(() => {
-      setTimeout(() => {
-        this.portAutoSuggestContent()
-      }, 500)
-    })
-  }
-
-  handleClick(): void {
-    if (this.disabledAutoComplete === false) {
-      // this is required in case the user re-clicks at the input without updating the expression
-      this.debounce_portAutoSuggestContent()
-    } else {
-      console.debug('ExpressionInput', 'handleClick', 'disabledAutoComplete is false')
-    }
-  }
-
-  mounted(): void {
-    if (this.disabledAutoComplete === false) {
-      const input = this.refInputElement
-      this.suggest = new AutoSuggest({
-        caseSensitive: false,
-        suggestions: this.suggestions,
-        onChange: () => input.dispatchEvent(new Event('input')),
-      }, input)
-
-      // Unfortunately there is no `updated()` hook in AutoSuggest, so we will wait a bit
-      this.debounce_portAutoSuggestContent()
-    } else {
-      console.debug('ExpressionInput', 'mounted', 'disabledAutoComplete is false')
-    }
-  }
-
-  updated(): void {
-    if (this.disabledAutoComplete === false) {
-      // Unfortunately there is no `updated()` hook in AutoSuggest, so we will wait a bit
-      this.debounce_portAutoSuggestContent()
-    } else {
-      console.debug('ExpressionInput', 'updated', 'disabledAutoComplete is false')
-    }
-  }
-
-  focus(): void {
-    this.refInputElement.focus()
-  }
-
-  @flowNamespace.Getter activeFlow?: IFlow
-  @Getter subscriberPropertyFields!: ISubscriberPropertyField[]
+  // move the created autoSuggestDropdown inside the desired dom
+  suggestRef.value?.appendChild(autoSuggestDropdown)
 }
 
-export default ExpressionInput
+/**
+ * Delay the portal to make sure AutoSuggest has finished the update.
+ */
+function debounce_portAutoSuggestContent(): void {
+  nextTick(() => {
+    setTimeout(() => {
+      portAutoSuggestContent()
+    }, 500)
+  })
+}
+
+function handleClick(): void {
+  if (props.disabledAutoComplete === false) {
+    // this is required in case the user re-clicks at the input without updating the expression
+    debounce_portAutoSuggestContent()
+  } else {
+    console.debug('ExpressionInput', 'handleClick', 'disabledAutoComplete is false')
+  }
+}
+
+onMounted(() => {
+  if (props.disabledAutoComplete === false) {
+    const input = inputRef.value!
+    autoSuggest = new AutoSuggest({
+      caseSensitive: false,
+      suggestions: suggestions.value,
+      onChange: () => input.dispatchEvent(new Event('input')),
+    }, input)
+
+    // Unfortunately there is no `updated()` hook in AutoSuggest, so we will wait a bit
+    debounce_portAutoSuggestContent()
+  } else {
+    console.debug('ExpressionInput', 'mounted', 'disabledAutoComplete is false')
+  }
+})
+
+onUpdated(() => {
+  if (props.disabledAutoComplete === false) {
+    // Unfortunately there is no `updated()` hook in AutoSuggest, so we will wait a bit
+    debounce_portAutoSuggestContent()
+  } else {
+    console.debug('ExpressionInput', 'updated', 'disabledAutoComplete is false')
+  }
+})
+
+function focus(): void {
+  inputRef.value!.focus()
+}
+
+defineExpose({focus})
 </script>

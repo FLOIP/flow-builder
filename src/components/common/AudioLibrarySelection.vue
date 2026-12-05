@@ -27,7 +27,7 @@
           class="dropdown-item"
           :href="audioFileUrl"
           target="_blank">
-          {{ 'flow-builder.original-file' | trans }}
+          {{ trans('flow-builder.original-file') }}
         </a>
       </div>
     </div>
@@ -51,37 +51,36 @@
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
-import Moment from '@/lib/filters/moment'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {trans} from '@/lib/filters/lang'
 import {IAudioFile} from '../interaction-designer/resource-editors'
 
-@Component({})
-export class AudioLibrarySelection extends mixins(Lang, Moment) {
-  @Prop({type: Object, required: true}) audioFile!: IAudioFile
-  @Prop() selectable?: boolean
-  @Prop() langId?: string
+const props = withDefaults(defineProps<{
+  audioFile: IAudioFile,
+  selectable?: boolean,
+  langId?: string,
+}>(), {
+  selectable: undefined,
+  langId: undefined,
+})
 
-  get audioFileUrl(): string {
-    return this.audioFile?.uri
-  }
+const emit = defineEmits<{
+  select: [],
+  clear: [],
+}>()
 
-  get audioFileDescription(): string {
-    return this.audioFile?.description
-  }
+const audioFileUrl = computed(() => props.audioFile?.uri)
 
-  select(): void {
-    this.$emit('select')
-  }
+const audioFileDescription = computed(() => props.audioFile?.description)
 
-  clear(): void {
-    this.$emit('clear')
-  }
+function select(): void {
+  emit('select')
 }
 
-export default AudioLibrarySelection
+function clear(): void {
+  emit('clear')
+}
 </script>
 
 <style lang="scss">

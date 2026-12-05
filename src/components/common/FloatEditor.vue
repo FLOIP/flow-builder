@@ -8,42 +8,46 @@
         class="form-control"
         :class="{ 'is-invalid': isInvalid }"
         :placeholder="placeholder"
-        :value="value"
+        :value="modelValue"
         :step="step"
         @keypress="filterFloat"
-        @keydown="$emit('keydown', $event)"
-        @input="$emit('input', $event.target.value)">
+        @keydown="emit('keydown', $event)"
+        @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)">
     </div>
     <slot />
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 
-@Component({})
-export class FloatEditor extends mixins(Lang) {
-  @Prop({type: [String, Number], required: true}) readonly label!: string | number
-  @Prop({type: String, default: ''}) readonly placeholder!: string
-  @Prop({type: String, default: '0.1'}) readonly step!: string
-  @Prop({type: [String, Number], required: true}) readonly value!: string | number
+const props = withDefaults(defineProps<{
+  label: string | number,
+  placeholder?: string,
+  step?: string,
+  modelValue: string | number,
   // Meaning it's accepting negative by default
-  @Prop({type: [String, Number], required: true, default: ''}) readonly min!: string | number
-  @Prop({type: String, default: '[0-9-.,]'}) readonly regexFloatFiltering!: string
-  @Prop({type: Boolean}) readonly validState?: boolean
+  min?: string | number,
+  regexFloatFiltering?: string,
+  validState?: boolean,
+}>(), {
+  placeholder: '',
+  step: '0.1',
+  min: '',
+  regexFloatFiltering: '[0-9-.,]',
+  validState: false,
+})
 
-  get isInvalid(): boolean {
-    return typeof this.validState === 'boolean' && !this.validState
-  }
+const emit = defineEmits<{
+  'update:modelValue': [value: string],
+  keydown: [event: KeyboardEvent],
+}>()
 
-  filterFloat(e: KeyboardEvent): void {
-    if ((new RegExp(this.regexFloatFiltering, 'g').exec(e.key)) === null) {
-      e.preventDefault()
-    }
+const isInvalid = computed(() => typeof props.validState === 'boolean' && !props.validState)
+
+function filterFloat(e: KeyboardEvent): void {
+  if ((new RegExp(props.regexFloatFiltering, 'g').exec(e.key)) === null) {
+    e.preventDefault()
   }
 }
-
-export default FloatEditor
 </script>

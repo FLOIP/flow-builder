@@ -2,7 +2,7 @@
   <div class="keypad-digits-selector">
     <label class="text-primary">{{ label }}</label>
     <vue-multiselect
-      v-model="modelValue"
+      v-model="selectedOption"
       :class="{ invalid: validState === false }"
       :options="options"
       :placeholder="placeholder"
@@ -14,11 +14,10 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed} from 'vue'
 import VueMultiselect from 'vue-multiselect'
-import Lang from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
 
 const KEYS = '1234567890#*'
 
@@ -27,38 +26,35 @@ type MultiselectOption = {
   label: string,
 };
 
-@Component({
-  components: {VueMultiselect},
+const props = withDefaults(defineProps<{
+  label: string,
+  modelValue: string,
+  placeholder?: string,
+  validState?: boolean,
+}>(), {
+  placeholder: '',
+  validState: true,
 })
-export class KeypadDigitsSelector extends mixins(Lang) {
-  @Prop({type: String, required: true}) label!: string;
-  @Prop({type: String, required: true}) value!: string;
-  @Prop({type: String, default: ''}) placeholder!: string;
-  @Prop({type: Boolean, default: true}) validState!: boolean;
 
-  get options(): MultiselectOption[] {
-    return [
-      {
-        name: KEYS,
-        label: this.trans('flow-builder.any-key'),
-      },
-      ...KEYS.split('').map((key) => ({
-        name: key,
-        label: key,
-      })),
-    ]
-  }
+const emit = defineEmits<{
+  'update:modelValue': [value: string | undefined],
+}>()
 
-  get modelValue(): MultiselectOption | undefined {
-    return this.options.find((option) => this.value.includes(option.name))
-  }
+const options = computed<MultiselectOption[]>(() => [
+  {
+    name: KEYS,
+    label: trans('flow-builder.any-key'),
+  },
+  ...KEYS.split('').map((key) => ({
+    name: key,
+    label: key,
+  })),
+])
 
-  set modelValue(value: MultiselectOption | undefined) {
-    this.$emit('input', value?.name)
-  }
-}
-
-export default KeypadDigitsSelector
+const selectedOption = computed<MultiselectOption | undefined>({
+  get: () => options.value.find((option) => props.modelValue.includes(option.name)),
+  set: (value) => emit('update:modelValue', value?.name),
+})
 </script>
 
 <style lang="css" scoped>
