@@ -6,7 +6,7 @@
       :mode="mode"
       :resource-id="resource.uuid"
       :resource-variant="resourceVariant"
-      @afterResourceVariantChanged="$emit('change')" />
+      @afterResourceVariantChanged="emit('change')" />
 
     <div v-if="contentType === SupportedContentType.AUDIO">
       <validation-message
@@ -17,13 +17,13 @@
           :lang-id="languageId"
           :resource-id="resource.uuid"
           :selected-audio-uri="resourceVariant.value"
-          @change="$emit('change')" />
+          @change="emit('change')" />
       </validation-message>
 
       <phone-recorder
         v-if="can(['edit-content', 'send-call-to-records'], true) && !resourceVariant.value"
         :recording-key="`${block.uuid}:${languageId}`"
-        @finish="$emit('change')" />
+        @finish="emit('change')" />
 
       <template v-if="!resourceVariant.value">
         <upload-monitor :upload-key="`${block.uuid}:${languageId}`" />
@@ -42,7 +42,7 @@
             <font-awesome-icon
               :icon="['fac', 'upload']"
               class="fa-btn" />
-            {{ 'flow-builder.upload-audio' | trans }}
+            {{ trans('flow-builder.upload-audio') }}
           </button>
           <button
             v-if="can(['edit-content', 'send-call-to-records'], true) && isFeatureAudioUploadEnabled"
@@ -51,7 +51,7 @@
             <font-awesome-icon
               :icon="['fac', 'record-audio']"
               class="fa-btn" />
-            {{ 'flow-builder.record-audio' | trans }}
+            {{ trans('flow-builder.record-audio') }}
           </button>
         </div>
       </template>
@@ -59,131 +59,114 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import FlowUploader from '@/lib/mixins/FlowUploader'
-import {Getter, Mutation, namespace} from 'vuex-class'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {
   IBlock,
-  IFlow,
   ILanguage,
   IResource,
   IResourceValue,
   SupportedContentType,
   SupportedMode,
 } from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {usePermissions} from '@/lib/mixins/Permissions'
+import {useRoutes} from '@/lib/mixins/Routes'
 import {findIndexForResourceVariant, findOrGenerateStubbedVariantOn} from '@/store/flow/utils/resourceHelpers'
-import {
-  IAudioFile,
-  IResourceDefinitionVariantOverModesWithOptionalValue,
-} from '@/components/interaction-designer/resource-editors/ResourceEditor.model'
+import {IAudioFile} from '@/components/interaction-designer/resource-editors/ResourceEditor.model'
+import {useFlowStore} from '@/store/flow'
+import {useBuilderStore} from '@/store/builder'
+import {useTreesStore} from '@/store/trees/trees'
+import {useAudioStore} from '@/store/trees/audio'
+import {useMultimediaUploadStore} from '@/store/trees/multimediaUpload'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
+const props = defineProps<{
+  block: IBlock,
+  contentType: string,
+  languageId: string,
+  mode: SupportedMode,
+}>()
 
-@Component({})
-export class ResourceEditorCell extends mixins(FlowUploader, Permissions, Routes, Lang) {
-  @Prop({required: true}) block!: IBlock
-  @Prop({required: true}) contentType!: string
-  @Prop({required: true}) languageId!: string
-  @Prop({required: true}) mode!: SupportedMode
+const emit = defineEmits<{change: []}>()
 
-  SupportedContentType = SupportedContentType
+const {can} = usePermissions()
+const {route} = useRoutes()
+const flow = useFlowStore()
+const builder = useBuilderStore()
+const trees = useTreesStore()
+const audio = useAudioStore()
+const multimediaUpload = useMultimediaUploadStore()
 
-  @Getter availableAudioFiles!: IAudioFile[]
-  @Getter isFeatureAudioUploadEnabled!: boolean
-  @Mutation pushAudioIntoLibrary!: (audio: IAudioFile) => void
-  @flowVuexNamespace.Getter resourcesByUuidOnActiveFlow!: { [key: string]: IResource }
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-  @flowVuexNamespace.Action resource_setOrCreateValueModeSpecific!: ({
-    resourceId,
-    filter,
-    value,
-  }: { resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModesWithOptionalValue, value: string }) => void
-  @builderVuexNamespace.Getter isEditable !: boolean
+const availableAudioFiles = computed((): IAudioFile[] => audio.availableAudioFiles)
+const isFeatureAudioUploadEnabled = computed(() => trees.isFeatureAudioUploadEnabled)
+const isEditable = computed(() => builder.isEditable)
 
-  get resource(): IResource {
-    return this.resourcesByUuidOnActiveFlow[this.block.config.prompt]
-  }
+const resource = computed((): IResource => flow.resourcesByUuidOnActiveFlow[props.block.config.prompt])
 
-  triggerRecordViaPhoneFor(langId: ILanguage['id']): void {
-    this.$store.commit('setAudioRecordingConfigVisibilityForSelectedBlock', {langId, isVisible: true})
-  }
-
-  handleFilesSubmittedFor(key: string, {data}: { data: any }): void {
-    console.debug('call handleFilesSubmittedFor')
-    this.$store.dispatch('multimediaUpload/uploadFiles', {...data, key})
-    this.$emit('change')
-  }
-
-  /**
-   * handleFileSuccessFor
-   * @param key
-   * @param langId
-   * @param event, schema: {data: {file, uploader, json}}
-   */
-  handleFileSuccessFor(key: string, langId: ILanguage['id'], event: any): void {
-    const {data: {json}} = event
-    const {
-      audio_file_id: id,
-      audio_uuid,
-      created_at: {date: created_at},
-      description,
-      duration_seconds,
-      uri,
-    } = JSON.parse(json)
-    const extension = description.split('.')[description.split('.').length - 1]
-    const uploadedAudio: IAudioFile = {
-      id,
-      audio_uuid,
-      description,
-      language_id: langId,
-      duration_seconds,
-      original_extension: extension,
-      created_at,
-      uri,
-    }
-
-    this.resource_setOrCreateValueModeSpecific({
-      resourceId: this.resource.uuid,
-      filter: {language_id: langId, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
-      value: uri,
-    })
-    // remove the focus from the `upload` Tab
-    event.target.blur()
-    this.pushAudioIntoLibrary(uploadedAudio)
-    this.$emit('change')
-  }
-
-  /**
-   * handleFileErrorFor
-   * @param event, schema: {data: {file, message, uploader}}
-   */
-  handleFileErrorFor(event: any): void {
-    const {data: {message}} = event
-    console.debug('handleFileErrorFor', message)
-    this.$emit('change')
-  }
-
-  get resourceVariant(): IResourceValue {
-    return findOrGenerateStubbedVariantOn(
-      this.resource,
-      {language_id: this.languageId, content_type: this.contentType, modes: [this.mode]},
-    )
-  }
-
-  get index(): number {
-    return findIndexForResourceVariant(
-      this.resource,
-      {language_id: this.languageId, content_type: this.contentType, modes: [this.mode]},
-    )
-  }
+function triggerRecordViaPhoneFor(langId: ILanguage['id']): void {
+  audio.setAudioRecordingConfigVisibilityForSelectedBlock({langId, isVisible: true})
 }
-export default ResourceEditorCell
+
+function handleFilesSubmittedFor(key: string, {data}: { data: any }): void {
+  console.debug('call handleFilesSubmittedFor')
+  multimediaUpload.uploadFiles({...data, key})
+  emit('change')
+}
+
+/**
+ * @param event, schema: {data: {file, uploader, json}}
+ */
+function handleFileSuccessFor(key: string, langId: ILanguage['id'], event: any): void {
+  const {data: {json}} = event
+  const {
+    audio_file_id: id,
+    audio_uuid,
+    created_at: {date: created_at},
+    description,
+    duration_seconds,
+    uri,
+  } = JSON.parse(json)
+  const extension = description.split('.')[description.split('.').length - 1]
+  const uploadedAudio: IAudioFile = {
+    id,
+    audio_uuid,
+    description,
+    language_id: langId,
+    duration_seconds,
+    original_extension: extension,
+    created_at,
+    uri,
+  }
+
+  flow.resource_setOrCreateValueModeSpecific({
+    resourceId: resource.value.uuid,
+    filter: {language_id: langId, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
+    value: uri,
+  })
+  // remove the focus from the `upload` Tab
+  event.target.blur()
+  audio.pushAudioIntoLibrary(uploadedAudio)
+  emit('change')
+}
+
+/**
+ * @param event, schema: {data: {file, message, uploader}}
+ */
+function handleFileErrorFor(event: any): void {
+  const {data: {message}} = event
+  console.debug('handleFileErrorFor', message)
+  emit('change')
+}
+
+const resourceVariant = computed((): IResourceValue => findOrGenerateStubbedVariantOn(
+  resource.value,
+  {language_id: props.languageId, content_type: props.contentType, modes: [props.mode]},
+))
+
+const index = computed((): number => findIndexForResourceVariant(
+  resource.value,
+  {language_id: props.languageId, content_type: props.contentType, modes: [props.mode]},
+))
 </script>
 
 <style scoped>

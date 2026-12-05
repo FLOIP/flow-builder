@@ -13,7 +13,7 @@
           :class="{'custom-icons': iconsMap.get(mode)[0] === 'fac', 'library-icons': iconsMap.get(mode)[0] !== 'fac'}"
           :icon="iconsMap.get(mode)" />
         <h6 class="ml-3 mb-0 align-self-center">
-          {{ `flow-builder.${mode.toLowerCase()}-content` | trans }}
+          {{ trans(`flow-builder.${mode.toLowerCase()}-content`) }}
         </h6>
       </header>
 
@@ -28,48 +28,33 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import FlowUploader from '@/lib/mixins/FlowUploader'
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow, IResource, SupportedMode} from '@floip/flow-runner'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IBlock, IResource, SupportedMode} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 import {discoverContentTypesFor} from '@/store/flow/utils/resourceHelpers'
 import {orderModes} from '@/store/flow/flow'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
+const props = defineProps<{
+  block: IBlock,
+  languageId: string,
+}>()
 
-@Component({})
-export class PerLanguageResourceEditorRow extends mixins(FlowUploader, Permissions, Routes, Lang) {
-  @Prop({required: true}) block!: IBlock
-  @Prop({required: true}) languageId!: string
+const flow = useFlowStore()
 
-  iconsMap = new Map<string, object>([
-    [SupportedMode.SMS, ['fac', 'message']],
-    [SupportedMode.TEXT, ['fac', 'text']],
-    [SupportedMode.USSD, ['fac', 'ussd']],
-    [SupportedMode.IVR, ['fac', 'audio']],
-    [SupportedMode.RICH_MESSAGING, ['far', 'comment-dots']],
-    [SupportedMode.OFFLINE, ['fas', 'mobile-alt']],
-  ])
+const iconsMap = new Map<string, any>([
+  [SupportedMode.SMS, ['fac', 'message']],
+  [SupportedMode.TEXT, ['fac', 'text']],
+  [SupportedMode.USSD, ['fac', 'ussd']],
+  [SupportedMode.IVR, ['fac', 'audio']],
+  [SupportedMode.RICH_MESSAGING, ['far', 'comment-dots']],
+  [SupportedMode.OFFLINE, ['fas', 'mobile-alt']],
+])
 
-  discoverContentTypesFor = discoverContentTypesFor
-  @flowVuexNamespace.Getter resourcesByUuidOnActiveFlow!: { [key: string]: IResource }
-  @flowVuexNamespace.Getter activeFlow: IFlow
+const resource = computed((): IResource => flow.resourcesByUuidOnActiveFlow[props.block.config.prompt])
 
-  get resource(): IResource {
-    return this.resourcesByUuidOnActiveFlow[this.block.config.prompt]
-  }
-
-  get modes(): SupportedMode[] {
-    return orderModes(this.activeFlow.supported_modes)
-  }
-}
-export default PerLanguageResourceEditorRow
+const modes = computed((): SupportedMode[] => orderModes(flow.activeFlow!.supported_modes))
 </script>
 
 <style scoped>

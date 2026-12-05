@@ -9,7 +9,7 @@
       class="col-3">
       <header class="d-flex">
         <div class="mr-auto">
-          {{ language || trans('flow-builder.unknown-language') }}
+          {{ language ? language : trans('flow-builder.unknown-language') }}
         </div>
       </header>
 
@@ -20,42 +20,29 @@
         :content-type="contentType"
         :language-id="languageId"
         :mode="mode"
-        @change="$emit('change')" />
+        @change="emit('change')" />
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import FlowUploader from '@/lib/mixins/FlowUploader'
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow, ILanguage, IResource} from '@floip/flow-runner'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IBlock, ILanguage, IResource} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 import {discoverContentTypesFor} from '@/store/flow/utils/resourceHelpers'
 import {orderLanguages} from '@/store/flow/flow'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
+const props = defineProps<{
+  block: IBlock,
+  mode: string,
+}>()
 
-@Component({})
-export class PerModeResourceEditorRow extends mixins(FlowUploader, Permissions, Routes, Lang) {
-  @Prop({required: true}) block!: IBlock
-  @Prop({required: true}) mode!: string
+const emit = defineEmits<{change: []}>()
 
-  discoverContentTypesFor = discoverContentTypesFor
-  @flowVuexNamespace.Getter resourcesByUuidOnActiveFlow!: { [key: string]: IResource }
-  @flowVuexNamespace.Getter activeFlow!: IFlow
+const flow = useFlowStore()
 
-  get resource(): IResource {
-    return this.resourcesByUuidOnActiveFlow[this.block.config.prompt]
-  }
+const resource = computed((): IResource => flow.resourcesByUuidOnActiveFlow[props.block.config.prompt])
 
-  get languages(): ILanguage[] {
-    return orderLanguages(this.activeFlow.languages ?? [])
-  }
-}
-export default PerModeResourceEditorRow
+const languages = computed((): ILanguage[] => orderLanguages(flow.activeFlow!.languages ?? []))
 </script>
