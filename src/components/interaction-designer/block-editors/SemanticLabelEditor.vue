@@ -5,38 +5,26 @@
       <div class="semantic-label-editor">
         <text-editor
           v-model="semanticLabel"
-          :label="'flow-builder.block-exit-semantic-label' | trans"
-          :placeholder="'flow-builder.enter-block-semantic-label' | trans"
+          :label="trans('flow-builder.block-exit-semantic-label')"
+          :placeholder="trans('flow-builder.enter-block-semantic-label')"
           :valid-state="isValid" />
       </div>
     </template>
   </validation-message>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = defineProps<{block: IBlock}>()
 
-@Component({})
-export class SemanticLabelEditor extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly block!: IBlock
+const flow = useFlowStore()
 
-  get semanticLabel(): IBlock['semantic_label'] {
-    return this.block.semantic_label ?? ''
-  }
-
-  set semanticLabel(value: IBlock['semantic_label']) {
-    this.block_setSemanticLabel({blockId: this.block.uuid, value})
-  }
-
-  @flowVuexNamespace.Mutation block_setSemanticLabel!:
-    ({blockId, value}: {blockId: IBlock['uuid'], value: IBlock['semantic_label']}) => void
-}
-
-export default SemanticLabelEditor
+const semanticLabel = computed<IBlock['semantic_label']>({
+  get: () => props.block.semantic_label ?? '',
+  set: (value) => flow.block_setSemanticLabel({blockId: props.block.uuid, value}),
+})
 </script>

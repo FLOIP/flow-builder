@@ -5,47 +5,44 @@
     <phone-recording-recorder-selector
       v-model="callConfig"
       :is-modal-visible="isRecorderSelectorVisible"
-      @input="handleRecorderSelectionChanged" />
+      @update:model-value="handleRecorderSelectionChanged" />
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop, Vue} from 'vue-property-decorator'
-import {Getter, State} from 'vuex-class'
+<script setup lang="ts">
+import {computed, ref} from 'vue'
 import {Recorder} from '@/components/interaction-designer/block-editors/PhoneRecordingRecorderSelector.vue'
+import {useAudioStore} from '@/store/trees/audio'
+import {useTreesStore} from '@/store/trees/trees'
 
-@Component({})
-export class PhoneRecorder extends Vue {
-  @Prop({type: String, required: true}) readonly recordingKey!: string
+const props = defineProps<{recordingKey: string}>()
 
-  /*
-   * This is set by hooking into the v-model property of <phone-recording-recorder-selector v-model="callConfig">
-   * which $emits a new value that results in setting this variable by reference.
-   */
-  callConfig: Partial<{ recorder: Recorder, description: string }> = {}
+const emit = defineEmits<{finish: []}>()
 
-  handleRecorderSelectionChanged(): void {
-    this.$store.commit('setAudioRecordingConfigVisibilityForSelectedBlock', {isVisible: false})
+const audio = useAudioStore()
+const trees = useTreesStore()
 
-    if (this.callConfig.recorder === null) {
-      return
-    }
+// Set through `v-model` on <phone-recording-recorder-selector>.
+const callConfig = ref<Partial<{recorder: Recorder, description: string}>>({})
 
-    // noinspection PointlessBooleanExpressionJS
-    const callConfig = {
-      key: this.recordingKey,
-      description: this.callConfig.description,
-      ...this.callConfig.recorder,
-    }
+// TODO: Deprecate (this + setAudioRecordingConfigVisibilityForSelectedBlock) in favor of modal + local state
+const isRecorderSelectorVisible = computed<boolean>(() => audio.recording.isRecorderSelectorVisible)
+const isFeatureCallToRecordEnabled = computed<boolean>(() => trees.isFeatureCallToRecordEnabled)
 
-    this.$store.dispatch('startAudioRecordingFor', callConfig)
-      .finally(() => this.$emit('finish'))
+function handleRecorderSelectionChanged(): void {
+  audio.setAudioRecordingConfigVisibilityForSelectedBlock({isVisible: false})
+
+  if (callConfig.value.recorder === null) {
+    return
   }
 
-  // TODO: Deprecate (this + setAudioRecordingConfigVisibilityForSelectedBlock) in favor of modal + local state
-  @State(({audio: {recording: {isRecorderSelectorVisible}}}) => isRecorderSelectorVisible) isRecorderSelectorVisible!: boolean
-  @Getter isFeatureCallToRecordEnabled!: boolean
-}
+  const config = {
+    key: props.recordingKey,
+    description: callConfig.value.description,
+    ...callConfig.value.recorder,
+  }
 
-export default PhoneRecorder
+  Promise.resolve(audio.startAudioRecordingFor(config))
+    .finally(() => emit('finish'))
+}
 </script>

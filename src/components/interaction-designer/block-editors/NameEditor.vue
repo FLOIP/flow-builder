@@ -48,77 +48,57 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock, IBlockUIMetadata} from '@floip/flow-runner'
-import {defineComponent} from 'vue'
-import {mapActions, mapMutations} from 'vuex'
-import Lang from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-export const NameEditor = defineComponent({
-  name: 'NameEditor',
-  mixins: [Lang],
-  props: {
-    block: {
-      type: Object as () => IBlock,
-      required: true,
-    },
-  },
-  computed: {
-    blockName: {
-      get(): IBlock['name'] {
-        return this.block.name
-      },
-      set(value: IBlock['name']) {
-        this.block_setName({
-          blockId: this.block.uuid,
-          value,
-          lockAutoUpdate: true,
-        })
-      },
-    },
-    editBlockName: {
-      get(): IBlockUIMetadata['editBlockName'] {
-        return this.block.vendor_metadata?.floip.ui_metadata.is_block_name_editable ?? false
-      },
-      set(value: IBlockUIMetadata['editBlockName']) {
-        this.block_updateVendorMetadataByPath({
-          blockId: this.block.uuid,
-          path: 'floip.ui_metadata.is_block_name_editable',
-          value,
-        })
-      },
-    },
-  },
-  methods: {
-    ...mapActions({
-      block_setName: 'flow/block_setName',
-      block_resetName: 'flow/block_resetName',
-    }),
-    ...mapMutations({
-      block_updateVendorMetadataByPath: 'flow/block_updateVendorMetadataByPath',
-    }),
-    filterName(e: KeyboardEvent): void {
-      // Consider user input as name editing
-      this.editBlockName = true
+const props = defineProps<{block: IBlock}>()
 
-      if (e.key.match(/\W+|Enter/g)) {
-        e.preventDefault()
-      }
-    },
-    handleCompleteEditing(): void {
-      this.editBlockName = false
+const flow = useFlowStore()
 
-      if (this.blockName === '') {
-        // This will turn on automatic name generation from the label
-        this.block_resetName({
-          blockId: this.block.uuid,
-        })
-      }
-    },
+const blockName = computed<IBlock['name']>({
+  get: () => props.block.name,
+  set: (value) => {
+    flow.block_setName({
+      blockId: props.block.uuid,
+      value,
+      lockAutoUpdate: true,
+    })
   },
 })
 
-export default NameEditor
+const editBlockName = computed<IBlockUIMetadata['editBlockName']>({
+  get: () => props.block.vendor_metadata?.floip.ui_metadata.is_block_name_editable ?? false,
+  set: (value) => {
+    flow.block_updateVendorMetadataByPath({
+      blockId: props.block.uuid,
+      path: 'floip.ui_metadata.is_block_name_editable',
+      value,
+    })
+  },
+})
+
+function filterName(e: KeyboardEvent): void {
+  // Consider user input as name editing
+  editBlockName.value = true
+
+  if (e.key.match(/\W+|Enter/g)) {
+    e.preventDefault()
+  }
+}
+
+function handleCompleteEditing(): void {
+  editBlockName.value = false
+
+  if (blockName.value === '') {
+    // This will turn on automatic name generation from the label
+    flow.block_resetName({
+      blockId: props.block.uuid,
+    })
+  }
+}
 </script>
 
 <style scoped>

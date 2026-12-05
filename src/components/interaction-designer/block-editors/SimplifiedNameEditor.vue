@@ -11,7 +11,7 @@
             :placeholder="trans('flow-builder.enter-block-code')"
             :valid-state="isValid"
             @keydown="filterName"
-            @mouseleave.native="handleCompleteEditing" />
+            @mouseleave="handleCompleteEditing" />
         </div>
         <div v-else class="block-code">
           <div @mouseenter="activateEditing"> {{ blockName }} </div>
@@ -21,75 +21,61 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {IBlock, IContext} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
+<script setup lang="ts">
+import {computed, onUpdated, ref} from 'vue'
+import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 
-@Component({})
-export class SimplifiedNameEditor extends mixins(Lang) {
-  editBlockName = false
+const emit = defineEmits<{change: []}>()
 
-  @Prop() readonly block!: IBlock
-  @flowVuexNamespace.Action block_setName!: ({
-    blockId,
-    value,
-    lockAutoUpdate,
-  }: {
-    blockId: IBlock['uuid'],
-    value: IBlock['name'],
-    lockAutoUpdate: boolean,
-  }) => void;
-  @flowVuexNamespace.Action block_resetName!: ({blockId}: { blockId: IBlock['uuid'] }) => void;
+const flow = useFlowStore()
 
-  get blockName(): IBlock['name'] {
-    return this.block.name
-  }
+const editBlockName = ref(false)
 
-  set blockName(value: IBlock['name']) {
-    this.block_setName({
-      blockId: this.block.uuid,
+const blockName = computed<IBlock['name']>({
+  get: () => props.block!.name,
+  set: (value) => {
+    flow.block_setName({
+      blockId: props.block!.uuid,
       value,
       lockAutoUpdate: true,
     })
-    this.$emit('change')
+    emit('change')
+  },
+})
+
+onUpdated(() => {
+  if (blockName.value === '') {
+    editBlockName.value = true
   }
+})
 
-  updated() {
-    if (this.blockName === '') {
-      this.editBlockName = true
-    }
-  }
+function activateEditing(): void {
+  editBlockName.value = true
+}
 
-  filterName(e: KeyboardEvent): void {
-    this.activateEditing()
+function filterName(e: KeyboardEvent): void {
+  activateEditing()
 
-    // allow [a-zA-Z0-9_] only
-    if (e.key.match(/\W+|Enter/g)) {
-      e.preventDefault()
-    }
-  }
-
-  activateEditing(): void {
-    this.editBlockName = true
-  }
-
-  handleCompleteEditing(): void {
-    this.editBlockName = false
-
-    if (this.blockName === '') {
-      // This will turn on automatic name generation from the label
-      this.block_resetName({blockId: this.block.uuid})
-    }
-
-    this.$emit('change')
+  // allow [a-zA-Z0-9_] only
+  if (e.key.match(/\W+|Enter/g)) {
+    e.preventDefault()
   }
 }
-export default SimplifiedNameEditor
+
+function handleCompleteEditing(): void {
+  editBlockName.value = false
+
+  if (blockName.value === '') {
+    // This will turn on automatic name generation from the label
+    flow.block_resetName({blockId: props.block!.uuid})
+  }
+
+  emit('change')
+}
 </script>
 
 <style scoped>

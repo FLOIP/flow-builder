@@ -5,26 +5,26 @@
     <div
       class="tag-selector"
       data-cy="tag--selector">
-      <label v-if="!noLabel">{{ 'flow-builder.tags-label' | trans }}</label>
+      <label v-if="!noLabel">{{ trans('flow-builder.tags-label') }}</label>
       <vue-multiselect
         v-model="selectedTags"
         track-by="name"
         label="name"
         :class="{invalid: isValid === false}"
         :multiple="true"
-        :placeholder="'flow-builder.tags-selector-placeholder' | trans"
+        :placeholder="trans('flow-builder.tags-selector-placeholder')"
         :options="availableTagOptions"
         :searchable="true"
         :show-labels="false"
         :close-on-select="false"
         :taggable="taggable"
         :tag-placeholder="taggable ? trans('flow-builder.create-a-tag-prompt') : ''"
-        :disabled="!isEditable"
+        :disabled="!builder.isEditable"
         @tag="addTag">
         <template #clear>
           <div
             v-if="selectedTags.length"
-            v-b-tooltip.hover="trans('flow-builder.clear-all')"
+            v-tooltip.hover="trans('flow-builder.clear-all')"
             class="multiselect__clear-all"
             @click="clearAll()">
             <font-awesome-icon :icon="['fas', 'times-circle']" />
@@ -42,72 +42,62 @@
   </validation-message>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import VueMultiselect from 'vue-multiselect'
 import {IBlock} from '@floip/flow-runner'
-import {Component, Prop} from 'vue-property-decorator'
-import {State, namespace} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
 import {map, uniq} from 'lodash'
-import {mixins} from 'vue-class-component'
-
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
+import {trans} from '@/lib/filters/lang'
+import {useBuilderStore} from '@/store/builder'
+import {useFlowStore} from '@/store/flow'
+import {useTreesStore} from '@/store/trees/trees'
 
 type Option = {
   id: string,
   name: string,
 }
 
-@Component({
-  components: {
-    VueMultiselect,
-  },
+const props = withDefaults(defineProps<{
+  block?: IBlock,
+  taggable?: boolean,
+  noLabel?: boolean,
+}>(), {
+  block: undefined,
+  taggable: true,
+  noLabel: false,
 })
-export class TagSelector extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop({default: true}) readonly taggable!: boolean
-  @Prop({default: false}) readonly noLabel!: boolean
-  @builderVuexNamespace.Getter isEditable!: boolean
 
-  get selectedTags(): Option[] {
-    return this.stringListToOptions(this.block.tags || [])
-  }
+const flow = useFlowStore()
+const builder = useBuilderStore()
+const trees = useTreesStore()
 
-  set selectedTags(value) {
-    this.block_setTags({
-      blockId: this.block.uuid,
-      value: map(value, 'name'),
-    })
-  }
-
-  get availableTagOptions(): Option[] {
-    return this.stringListToOptions(this.blockTags)
-  }
-
-  stringListToOptions(list: string[]): Option[] {
-    return map(uniq(list), (value) => ({id: value, name: value}))
-  }
-
-  addTag(newTag: string): void {
-    this.blockTags.push(newTag)
-    this.block_addTag({
-      blockId: this.block.uuid,
-      value: newTag,
-    })
-  }
-
-  clearAll(): void {
-    this.selectedTags = []
-  }
-
-  @flowVuexNamespace.Mutation block_setTags!: ({blockId, value}: {blockId: IBlock['uuid'], value: string[]}) => void
-  @flowVuexNamespace.Mutation block_addTag!: ({blockId, value}: {blockId: IBlock['uuid'], value: string}) => void
-
-  @State(({trees: {ui: {blockTags}}}) => blockTags) blockTags!: string[]
+function stringListToOptions(list: string[]): Option[] {
+  return map(uniq(list), (value) => ({id: value, name: value}))
 }
 
-export default TagSelector
+const selectedTags = computed<Option[]>({
+  get: () => stringListToOptions(props.block!.tags || []),
+  set: (value) => {
+    flow.block_setTags({
+      blockId: props.block!.uuid,
+      value: map(value, 'name'),
+    })
+  },
+})
+
+const availableTagOptions = computed(() => stringListToOptions(trees.ui.blockTags))
+
+function addTag(newTag: string): void {
+  trees.ui.blockTags.push(newTag)
+  flow.block_addTag({
+    blockId: props.block!.uuid,
+    value: newTag,
+  })
+}
+
+function clearAll(): void {
+  selectedTags.value = []
+}
 </script>
 
 <style lang="css" scoped>
