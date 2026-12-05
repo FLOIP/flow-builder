@@ -21,22 +21,12 @@
   </table>
 </template>
 
-<script>
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {trans} from '@/lib/filters/lang'
 import {ISelectOneResponseBlock} from '@floip/flow-runner'
 import VoiceMappingRow from './VoiceMappingRow.vue'
 
-export default {
-  name: 'VoiceMappingTable',
-  components: {
-    VoiceMappingRow,
-  },
-  mixins: [Lang],
-  props: {
-    block: {
-      type: ISelectOneResponseBlock,
-      required: true,
-    },
-  },
-}
+defineProps<{
+  block: ISelectOneResponseBlock,
+}>()
 </script>

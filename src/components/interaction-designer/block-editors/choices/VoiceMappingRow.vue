@@ -44,44 +44,45 @@
   </tr>
 </template>
 
-<script>
-import Lang from '@/lib/filters/lang'
-import {mapGetters} from 'vuex'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IChoice, ISelectOneResponseBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 import KeyPressSelector from './VoiceKeyPressSelector.vue'
-import CommonVoiceChoiceConfig from './mixins/CommonVoiceChoiceConfig.vue'
+import {useCommonVoiceChoiceConfig} from './mixins/useCommonVoiceChoiceConfig'
 
-export default {
-  name: 'VoiceMappingRow',
-  components: {
-    KeyPressSelector,
+const props = defineProps<{
+  block: ISelectOneResponseBlock,
+  currentChoice: IChoice,
+  index: number,
+}>()
+
+const flow = useFlowStore()
+const {
+  BLOCK_RESPONSE_EXPRESSION,
+  currentExpression,
+  isKeyPressIdentifiable,
+  keypress,
+  updateCurrentExpression,
+} = useCommonVoiceChoiceConfig(props)
+
+const shouldUseExpression = computed<boolean>({
+  get() {
+    return !isKeyPressIdentifiable.value
   },
-  extends: CommonVoiceChoiceConfig,
-  mixins: [Lang],
-
-  created() {
-    // We already provide a default value for ivr_test.test_expression during choice creation
-    // But, there might be a scenario where we still have it undefined, eg: for imported blocks
-    // Therefore, we set it here to make sure we use key_press selector by default
-    if (this.hasVoiceMode === true && this.currentChoice?.ivr_test?.test_expression === undefined) {
-      this.updateCurrentExpression(`${this.BLOCK_RESPONSE_EXPRESSION} = '${this.keypress}'`)
+  set(value) {
+    if (value) {
+      updateCurrentExpression('')
+    } else {
+      updateCurrentExpression(`${BLOCK_RESPONSE_EXPRESSION} = '${keypress.value}'`)
     }
   },
+})
 
-  computed: {
-    ...mapGetters('flow', ['hasVoiceMode']),
-    shouldUseExpression: {
-      get() {
-        return !(this.isKeyPressIdentifiable === true)
-      },
-      set(value) {
-        if (value === true) {
-          this.updateCurrentExpression('')
-        } else {
-          this.updateCurrentExpression(`${this.BLOCK_RESPONSE_EXPRESSION} = '${this.keypress}'`)
-        }
-      },
-    },
-  },
+// Imported blocks may lack ivr_test.test_expression; default it so the key press selector is used.
+if (flow.hasVoiceMode === true && props.currentChoice?.ivr_test?.test_expression === undefined) {
+  updateCurrentExpression(`${BLOCK_RESPONSE_EXPRESSION} = '${keypress.value}'`)
 }
 </script>
 

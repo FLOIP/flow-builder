@@ -15,36 +15,16 @@
   </tr>
 </template>
 
-<script>
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
 import {IChoice, ISelectOneResponseBlock} from '@floip/flow-runner'
 import TextSynonymsEditor from './TextSynonymsEditor.vue'
 
-export default {
-  name: 'TextMappingRow',
-  components: {
-    TextSynonymsEditor,
-  },
-  mixins: [Lang],
-  props: {
-    block: {
-      type: ISelectOneResponseBlock,
-      required: true,
-    },
-    currentChoice: {
-      type: IChoice,
-      required: true,
-    },
-    index: {
-      type: Number,
-      required: true,
-    },
-    langId: {
-      type: String,
-      required: true,
-    },
-  },
-}
+defineProps<{
+  block: ISelectOneResponseBlock,
+  currentChoice: IChoice,
+  index: number,
+  langId: string,
+}>()
 </script>
 
 <style scoped>

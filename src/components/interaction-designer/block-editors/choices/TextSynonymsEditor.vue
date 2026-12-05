@@ -27,119 +27,81 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import {computed, nextTick, ref, useTemplateRef} from 'vue'
 import {IChoice, ISelectOneResponseBlock} from '@floip/flow-runner'
-import {mapActions} from 'vuex'
 import {BLOCK_TYPE} from '@/store/flow/block-types/MobilePrimitives_SelectOneResponseBlockStore'
-import Lang from '@/lib/filters/lang'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
+import {trans} from '@/lib/filters/lang'
 import {testExpressionToChoice} from '@/components/interaction-designer/block-editors/choices/expressionTransformers'
 
-export default {
-  name: 'TextSynonymsEditor',
-  mixins: [Lang],
-  props: {
-    block: {
-      type: ISelectOneResponseBlock,
-      required: true,
-    },
-    currentChoice: {
-      type: IChoice,
-      required: true,
-    },
-    index: {
-      type: Number,
-      required: true,
-    },
-    langId: {
-      type: String,
-      required: true,
-    },
-  },
+const props = defineProps<{
+  block: ISelectOneResponseBlock,
+  currentChoice: IChoice,
+  index: number,
+  langId: string,
+}>()
 
-  data() {
-    return {
-      /**
-       * Despite using local state, this component does not cause problems with undo/redo
-       * because the UI within a modal dialog is updated before the undo/redo action,
-       * which means re-rendering of the entire component.
-       *
-       * See CORE-573 for more details.
-       */
-      draftExpression: '',
-    }
-  },
+const expressionInputEditors = useTemplateRef<Array<{focus: () => void}>>('expressionInputs')
 
-  computed: {
-    synonymsForLanguage() {
-      return this.choiceTests
-        .map((text_test, globalIndex) => ({
-          ...text_test,
-          visible_expression: testExpressionToChoice(text_test.test_expression),
-          globalIndex,
-        }))
-        .filter(({language}) => language === this.langId)
-    },
-    choiceTests() {
-      return this.currentChoice.text_tests
-    },
-  },
+/**
+ * Local state is safe for undo/redo: the modal's UI re-renders before an undo/redo action runs (CORE-573).
+ */
+const draftExpression = ref('')
 
-  created() {
-    // We already provide a default value for text_tests[0].test_expression during choice creation
-    // But, there might be a scenario where we still have it undefined, eg: for imported blocks
-    // Therefore, we set it here to make sure we use key_press selector by default
-    const testIndex = 0
-    if (this.currentChoice?.text_tests?.[testIndex]?.test_expression === undefined) {
-      this.updateCurrentExpression(testIndex, {value: this.currentChoice.name})
-    }
-  },
+const choiceTests = computed(() => props.currentChoice.text_tests)
 
-  methods: {
-    ...mapActions(`flow/${BLOCK_TYPE}`, [
-      'choice_setSynonymForLanguage',
-      'choice_removeTextTestsExpressionOnIndex',
-    ]),
+const synonymsForLanguage = computed(() => choiceTests.value!
+  .map((text_test, globalIndex) => ({
+    ...text_test,
+    visible_expression: testExpressionToChoice(text_test.test_expression),
+    globalIndex,
+  }))
+  .filter(({language}) => language === props.langId))
 
-    updateCurrentExpression(testIndex, value) {
-      if (value > '') {
-        // ADD
-        this.choice_setSynonymForLanguage({
-          blockId: this.block.uuid,
-          resourceId: this.currentChoice.prompt,
-          language: this.langId,
-          index: testIndex,
-          value,
-        })
-      } else {
-        // DELETION
-        this.choice_removeTextTestsExpressionOnIndex({
-          choice: this.currentChoice,
-          testIndex,
-        })
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function updateCurrentExpression(testIndex: number, value: any): void {
+  if (value > '') {
+    void dispatchBlockTypeAction(BLOCK_TYPE, 'choice_setSynonymForLanguage', {
+      blockId: props.block.uuid,
+      resourceId: props.currentChoice.prompt,
+      language: props.langId,
+      index: testIndex,
+      value,
+    })
+  } else {
+    void dispatchBlockTypeAction(BLOCK_TYPE, 'choice_removeTextTestsExpressionOnIndex', {
+      choice: props.currentChoice,
+      testIndex,
+    })
 
-        // Hack the dom rendering to make sure we update the UI
-        this.draftExpression = value
-        this.$nextTick(() => {
-          this.draftExpression = ''
-        })
-      }
-    },
-    addNewExpression(value) {
-      this.draftExpression = value
+    // Flip the draft so the input re-renders after the deletion
+    draftExpression.value = value
+    void nextTick(() => {
+      draftExpression.value = ''
+    })
+  }
+}
 
-      this.choice_setSynonymForLanguage({
-        blockId: this.block.uuid,
-        resourceId: this.currentChoice.prompt,
-        language: this.langId,
-        value,
-      })
+function addNewExpression(value: string): void {
+  draftExpression.value = value
 
-      // Wait the dom to be ready before resetting back
-      this.$nextTick(() => {
-        this.draftExpression = ''
-        this.$refs.expressionInputs.at(-1).focus()
-      })
-    },
-  },
+  void dispatchBlockTypeAction(BLOCK_TYPE, 'choice_setSynonymForLanguage', {
+    blockId: props.block.uuid,
+    resourceId: props.currentChoice.prompt,
+    language: props.langId,
+    value,
+  })
+
+  void nextTick(() => {
+    draftExpression.value = ''
+    expressionInputEditors.value?.at(-1)?.focus()
+  })
+}
+
+// Imported blocks may lack text_tests[0].test_expression; default it so the key press selector is used.
+const testIndex = 0
+if (props.currentChoice?.text_tests?.[testIndex]?.test_expression === undefined) {
+  updateCurrentExpression(testIndex, {value: props.currentChoice.name})
 }
 </script>
