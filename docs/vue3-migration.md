@@ -16,7 +16,14 @@ mapped to the 61 voto5 files that import the package (`resources/js/**`, measure
 | `vue-toastification@1` | not a dependency; see [Notifications](#7-notifications) |
 | `dist/flow-builder.common.js`, `.umd.js` | `dist/flow-builder.js` (ES), `dist/flow-builder.cjs`, `dist/flow-builder.css`, `dist/types/` |
 
-Import the stylesheet once: `import '@floip/flow-builder/dist/flow-builder.css'`.
+Import the stylesheet once: `import '@floip/flow-builder/style.css'`. The `exports` map blocks
+deep imports into `dist/`, so `@floip/flow-builder/dist/...` paths no longer resolve.
+
+voto5 `webpack.mix.js:118` copies `dist/flow-builder.common.js*` by file path; that file no longer
+exists. The build is code-split: `flow-builder.js`/`.cjs` are thin entries that load hashed chunks
+(`lib-*.mjs` holds most of the code, about 3.7 MB unminified, against 11 MB for the old
+`common.js`). Copy the whole `dist/` or drop the copy and let the bundler resolve the package.
+`webpack.mix.js:121` (the CSS copy) keeps working.
 
 ## 2. Installing and overriding components
 
