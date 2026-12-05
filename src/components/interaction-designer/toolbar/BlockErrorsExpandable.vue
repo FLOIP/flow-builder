@@ -14,8 +14,8 @@
       <button
         type="button"
         class="btn btn-link btn-link-text"
-        @click="$emit('fixBlockError', block.uuid, error.dataPath)">
-        {{ 'flow-builder.fix-issue' | trans }}
+        @click="emit('fixBlockError', block.uuid, error.dataPath)">
+        {{ trans('flow-builder.fix-issue') }}
       </button>
     </div>
     <div
@@ -26,113 +26,83 @@
       <font-awesome-icon
         v-if="!isExpanded"
         :icon="['fas', 'chevron-down']"
-        :aria-label="'flow-builder.show-more' | trans" />
+        :aria-label="trans('flow-builder.show-more')" />
       <font-awesome-icon
         v-else
         :icon="['fas', 'chevron-up']"
-        :aria-label="'flow-builder.show-less' | trans" />
+        :aria-label="trans('flow-builder.show-less')" />
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import Component, {mixins} from 'vue-class-component'
-import {IValidationStatus} from '@/store/validation'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed, ref} from 'vue'
 import {ErrorObject} from 'ajv'
-import {Prop} from 'vue-property-decorator'
-import {IBlock, IFlow, IResource, IResources} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
+import {IBlock, IResource} from '@floip/flow-runner'
 import {get, map} from 'lodash'
+import {trans} from '@/lib/filters/lang'
+import {useValidationStore} from '@/store/validation'
 
-const flowVuexNamespace = namespace('flow')
-const validationVuexNamespace = namespace('validation')
+const props = defineProps<{block: IBlock}>()
+const emit = defineEmits<{fixBlockError: [blockId: IBlock['uuid'], dataPath: string]}>()
 
 const DEFAULT_LIST_SIZE = 3
 
-@Component({})
-export class BlockErrorsExpandable extends mixins(Lang) {
-  @Prop({required: true}) readonly block!: IBlock
+const validation = useValidationStore()
+const isExpanded = ref(false)
 
-  isExpanded = false
+function getAjvErrorsFor(type: 'block' | 'resource' | 'backend/block' | 'backend/resource', uuid: string): ErrorObject[] {
+  const validationStatus = get(validation.validationStatuses, `${type}/${uuid}`)
 
-  get errorsToShow(): ErrorObject[] {
-    return this.isExpanded
-      ? this.allErrors ?? []
-      : this.allErrors?.slice(0, DEFAULT_LIST_SIZE) ?? []
+  if (validationStatus === undefined || !validationStatus.ajvErrors) {
+    return []
   }
 
-  /**
-   * get allErrors to consider errors from:
-   * - block validation
-   * - resource validation
-   */
-  get allErrors(): ErrorObject[] {
-    return [
-      ...this.blockValidationStatusesForCurrentBlock,
-      ...this.resourceValidationStatusesForCurrentBlock,
-      ...this.backendBlockValidationStatusesForCurrentBlock,
-      ...this.backendResourceValidationStatusesForCurrentBlock,
-    ]
-      .filter(Boolean)
-  }
-
-  get isListLong(): boolean {
-    return this.allErrors.length > DEFAULT_LIST_SIZE
-  }
-
-  get blockLabel(): string {
-    return this.block.label ?? this.trans('flow-builder.untitled-block')
-  }
-
-  get currentBlockResourceUuids(): IResource['uuid'][] {
-    const choiceResourceUuids = this.block.config?.choices !== undefined
-      ? map(this.block.config.choices, 'prompt')
-      : []
-
-    return [
-      this.block.config?.prompt,
-      ...choiceResourceUuids,
-    ]
-  }
-
-  get resourceValidationStatusesForCurrentBlock(): ErrorObject[] {
-    return this.currentBlockResourceUuids.map((uuid) => this.getAjvErrorsFor('resource', uuid)).flat()
-  }
-
-  get backendResourceValidationStatusesForCurrentBlock(): ErrorObject[] {
-    return this.currentBlockResourceUuids.map((uuid) => this.getAjvErrorsFor('backend/resource', uuid)).flat()
-  }
-
-  get backendBlockValidationStatusesForCurrentBlock(): ErrorObject[] {
-    return this.getAjvErrorsFor('backend/block', this.block.uuid)
-  }
-
-  get blockValidationStatusesForCurrentBlock(): ErrorObject[] {
-    return this.getAjvErrorsFor('block', this.block.uuid)
-  }
-
-  getAjvErrorsFor(type: 'block' | 'resource' | 'backend/block' | 'backend/resource', uuid: string): ErrorObject[] {
-    const validationStatus = get(this.validationStatuses, `${type}/${uuid}`)
-
-    if (validationStatus === undefined || !validationStatus.ajvErrors) {
-      return []
-    }
-
-    return validationStatus.ajvErrors.map((ajvError) => ({
-      ...ajvError,
-      dataPath: `${type}/${uuid}${ajvError.dataPath}`,
-    }))
-  }
-
-  toggleList(): void {
-    this.isExpanded = !this.isExpanded
-  }
-
-  @validationVuexNamespace.State validationStatuses!: { [key: string]: IValidationStatus }
-  @flowVuexNamespace.Getter activeFlow?: IFlow
+  return validationStatus.ajvErrors.map((ajvError) => ({
+    ...ajvError,
+    dataPath: `${type}/${uuid}${ajvError.dataPath}`,
+  }))
 }
-export default BlockErrorsExpandable
+
+const currentBlockResourceUuids = computed<IResource['uuid'][]>(() => {
+  const choiceResourceUuids = props.block.config?.choices !== undefined
+    ? map(props.block.config.choices, 'prompt')
+    : []
+
+  return [
+    props.block.config?.prompt,
+    ...choiceResourceUuids,
+  ]
+})
+
+const resourceValidationStatusesForCurrentBlock = computed<ErrorObject[]>(
+  () => currentBlockResourceUuids.value.map((uuid) => getAjvErrorsFor('resource', uuid)).flat(),
+)
+const backendResourceValidationStatusesForCurrentBlock = computed<ErrorObject[]>(
+  () => currentBlockResourceUuids.value.map((uuid) => getAjvErrorsFor('backend/resource', uuid)).flat(),
+)
+const backendBlockValidationStatusesForCurrentBlock = computed<ErrorObject[]>(() => getAjvErrorsFor('backend/block', props.block.uuid))
+const blockValidationStatusesForCurrentBlock = computed<ErrorObject[]>(() => getAjvErrorsFor('block', props.block.uuid))
+
+/** Errors from block and resource validation, frontend and backend. */
+const allErrors = computed<ErrorObject[]>(() => [
+  ...blockValidationStatusesForCurrentBlock.value,
+  ...resourceValidationStatusesForCurrentBlock.value,
+  ...backendBlockValidationStatusesForCurrentBlock.value,
+  ...backendResourceValidationStatusesForCurrentBlock.value,
+].filter(Boolean))
+
+const errorsToShow = computed<ErrorObject[]>(() => (isExpanded.value
+  ? allErrors.value ?? []
+  : allErrors.value?.slice(0, DEFAULT_LIST_SIZE) ?? []))
+
+const isListLong = computed(() => allErrors.value.length > DEFAULT_LIST_SIZE)
+
+const blockLabel = computed<string>(() => props.block.label ?? trans('flow-builder.untitled-block'))
+
+function toggleList(): void {
+  isExpanded.value = !isExpanded.value
+}
 </script>
 <style scoped>
 .menu-bg-color {

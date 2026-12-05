@@ -156,7 +156,7 @@ package. `IRootState` is kept, as a type only.
 
 ### Undo/redo
 
-The Vuex plugin is gone. `subscribeUndoRedo(pinia)` is called by the plugin and snapshots after
+The Vuex plugin is gone. `TreeBuilderToolbar` calls `subscribeUndoRedo()` in setup, as it used to register the plugin; a host that renders the builder without that toolbar calls it once itself. The call is idempotent per Pinia instance. It snapshots after
 former flow mutations and block-type mutations, debounced at 100 ms. Snapshots no longer include
 `flow/import` state or block-type state; they cover the `flow` store.
 
