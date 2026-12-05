@@ -18,20 +18,28 @@
   </div>
 </template>
 
-<script lang="ts">
-import Component, {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {PromptKindMixin} from '@/components/interaction-designer/clipboard/shared/PromptKindMixin'
+<script setup lang="ts">
+import {IContext} from '@floip/flow-runner'
+import {usePromptKind} from '../shared/usePromptKind'
 import BlockActionButtons from '../shared/BlockActionButtons.vue'
 
-@Component({
-  components: {
-    BlockActionButtons,
-  },
+const props = withDefaults(defineProps<{
+  index?: number,
+  isComplete?: boolean,
+  goNext?: () => unknown,
+  onEditComplete?: (index: number) => unknown,
+  context?: IContext,
+}>(), {
+  index: undefined,
+  isComplete: undefined,
+  goNext: undefined,
+  onEditComplete: undefined,
+  context: undefined,
 })
-export default class Message extends mixins(Lang, PromptKindMixin) {
-  async submitAnswer(): Promise<void> {
-    await this.submitAnswerCommon(null)
-  }
+
+const {isFocused, isBlockInteraction, submitAnswerCommon, editBlockCommon, onCancelCommon} = usePromptKind(props)
+
+async function submitAnswer(): Promise<void> {
+  await submitAnswerCommon(null)
 }
 </script>

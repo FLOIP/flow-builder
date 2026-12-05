@@ -1,7 +1,9 @@
 import {IBlock, IContext, IFlow, IResource} from '@floip/flow-runner'
 
 import {cloneDeep, filter, findIndex, get, isEmpty, isEqual} from 'lodash'
-import {BLOCK_TYPE as RUN_FLOW_BLOCK_TYPE} from '@/store/flow/block-types/Core_RunFlowBlockStore'
+
+// Inlined: importing it from Core_RunFlowBlockStore closes an import cycle through BaseBlockStore.
+const RUN_FLOW_BLOCK_TYPE = 'Core.RunFlow'
 
 export function updateResourcesForLanguageMatch(
   resources: IResource[], oldId: string, newId: string,

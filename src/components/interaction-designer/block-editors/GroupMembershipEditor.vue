@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <ValidationMessage :message-key="`block/${block.uuid}/config/groups`">
+      <ValidationMessage :message-key="`block/${block!.uuid}/config/groups`">
         <template #input-control="{isValid}">
           <vue-multiselect
             v-if="isGroupListVisible"
@@ -49,18 +49,14 @@
   </div>
 </template>
 
-<script lang="ts">
-import {IBlock, ISetGroupMembershipBlockConfig, IGroupMembership} from '@floip/flow-runner'
-import {Component, Prop} from 'vue-property-decorator'
-import {namespace} from 'vuex-class'
-import VueMultiselect from 'vue-multiselect'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
-import {ConfigFieldType} from '@/store/flow/utils/vuexBlockAndFlowHelpers'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {isEqual, unionWith} from 'lodash'
+import VueMultiselect from 'vue-multiselect'
+import {IBlock, ISetGroupMembershipBlockConfig, IGroupMembership} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 import ValidationMessage from '../../common/ValidationMessage.vue'
-
-const flowVuexNamespace = namespace('flow')
 
 type MembershipAction = {
   id: string,
@@ -74,12 +70,8 @@ enum MEMBERSHIP_ACTION {
   CLEAR = 'clear',
 }
 
-@Component({
-  components: {VueMultiselect},
-})
-export class GroupMembershipEditor extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-
+const props = withDefaults(defineProps<{
+  block?: IBlock,
   /*
    * The following two props should be used together
    * when a user is only be allowed to select groups
@@ -95,48 +87,63 @@ export class GroupMembershipEditor extends mixins(Lang) {
    * to fetch the list after the group-search event
    * has not been resolved.
    */
-  @Prop() readonly availableGroups?: IGroupMembership[]
-  @Prop({type: Boolean, default: false}) readonly hasGroupsLoading!: boolean
+  availableGroups?: IGroupMembership[],
+  hasGroupsLoading?: boolean,
+}>(), {
+  block: undefined,
+  availableGroups: undefined,
+  hasGroupsLoading: false,
+})
 
-  // User adds these  groups with vue-multiselect tagging interface
-  get userAddedGroups(): IGroupMembership[] {
-    return this.block.vendor_metadata?.floip.ui_metadata.user_added_groups ?? []
-  }
+const emit = defineEmits<{'group-search': [event: Event]}>()
 
-  set userAddedGroups(groups) {
-    this.block_updateVendorMetadataByPath({
-      blockId: this.block.uuid,
+const flow = useFlowStore()
+
+function updateBlockConfig(config: Partial<ISetGroupMembershipBlockConfig>): void {
+  Object.entries(config).forEach(([key, value]) => {
+    flow.block_updateConfigByPath({
+      blockId: props.block!.uuid,
+      path: key,
+      value,
+    })
+  })
+}
+
+// User adds these groups with vue-multiselect tagging interface
+const userAddedGroups = computed({
+  get: (): IGroupMembership[] => props.block!.vendor_metadata?.floip.ui_metadata.user_added_groups ?? [],
+  set(groups: IGroupMembership[]) {
+    flow.block_updateVendorMetadataByPath({
+      blockId: props.block!.uuid,
       path: 'floip.ui_metadata.user_added_groups',
       value: groups,
     })
-  }
+  },
+})
 
-  get groupOptions(): IGroupMembership[] {
-    return unionWith(this.availableGroups, this.userAddedGroups, isEqual)
-  }
+const groupOptions = computed((): IGroupMembership[] => unionWith(props.availableGroups, userAddedGroups.value, isEqual))
 
-  get availableMembershipActions(): MembershipAction[] {
-    return [
-      {
-        id: 'addGroup',
-        label: this.trans('flow-builder.set-group-membership'),
-        value: MEMBERSHIP_ACTION.ADD,
-      },
-      {
-        id: 'removeGroup',
-        label: this.trans('flow-builder.remove-group-membership'),
-        value: MEMBERSHIP_ACTION.REMOVE,
-      },
-      {
-        id: 'clearGroup',
-        label: this.trans('flow-builder.clear-group-membership'),
-        value: MEMBERSHIP_ACTION.CLEAR,
-      },
-    ]
-  }
+const availableMembershipActions = computed((): MembershipAction[] => [
+  {
+    id: 'addGroup',
+    label: trans('flow-builder.set-group-membership'),
+    value: MEMBERSHIP_ACTION.ADD,
+  },
+  {
+    id: 'removeGroup',
+    label: trans('flow-builder.remove-group-membership'),
+    value: MEMBERSHIP_ACTION.REMOVE,
+  },
+  {
+    id: 'clearGroup',
+    label: trans('flow-builder.clear-group-membership'),
+    value: MEMBERSHIP_ACTION.CLEAR,
+  },
+])
 
-  get membershipAction(): MEMBERSHIP_ACTION {
-    const {clear, is_member: isMember} = this.block.config
+const membershipAction = computed({
+  get: (): MEMBERSHIP_ACTION => {
+    const {clear, is_member: isMember} = props.block!.config
 
     if (clear === true) {
       return MEMBERSHIP_ACTION.CLEAR
@@ -145,72 +152,48 @@ export class GroupMembershipEditor extends mixins(Lang) {
     return isMember === true
       ? MEMBERSHIP_ACTION.ADD
       : MEMBERSHIP_ACTION.REMOVE
-  }
-
-  set membershipAction(value: MEMBERSHIP_ACTION) {
+  },
+  set(value: MEMBERSHIP_ACTION) {
     if (value === MEMBERSHIP_ACTION.CLEAR) {
-      this.updateBlockConfig({
+      updateBlockConfig({
         clear: true,
         is_member: undefined,
       })
     } else if (value === MEMBERSHIP_ACTION.ADD || value === MEMBERSHIP_ACTION.REMOVE) {
-      this.updateBlockConfig({
+      updateBlockConfig({
         clear: false,
         is_member: value === MEMBERSHIP_ACTION.ADD,
       })
     } else {
       throw new Error(`Unknown membership action ${value}`)
     }
-  }
+  },
+})
 
-  get isGroupListVisible(): boolean {
-    return this.membershipAction !== MEMBERSHIP_ACTION.CLEAR
-  }
+const isGroupListVisible = computed(() => membershipAction.value !== MEMBERSHIP_ACTION.CLEAR)
 
-  get selectedGroups(): IGroupMembership[] {
-    return this.block.config?.groups ?? []
-  }
-
-  set selectedGroups(groups: IGroupMembership[]) {
-    this.updateBlockConfig({
+const selectedGroups = computed({
+  get: (): IGroupMembership[] => props.block!.config?.groups ?? [],
+  set(groups: IGroupMembership[]) {
+    updateBlockConfig({
       groups,
     })
-  }
+  },
+})
 
-  updateBlockConfig(config: Partial<ISetGroupMembershipBlockConfig>): void {
-    Object.entries(config).forEach(([key, value]) => {
-      this.block_updateConfigByPath({
-        blockId: this.block.uuid,
-        path: key,
-        value,
-      })
-    })
-  }
-
-  onSearchChange(e: Event): void {
-    this.$emit('group-search', e)
-  }
-
-  onGroupAdd(name: string): void {
-    const newGroup: IGroupMembership = {
-      group_key: name,
-      group_name: name,
-    }
-
-    this.userAddedGroups = [...this.userAddedGroups, newGroup]
-    this.selectedGroups = [...this.selectedGroups, newGroup]
-  }
-
-  @flowVuexNamespace.Mutation block_updateConfigByPath!: (
-    {blockId, path, value}: { blockId: string, path: string, value: ConfigFieldType }
-  ) => void
-
-  @flowVuexNamespace.Mutation block_updateVendorMetadataByPath!: (
-    {blockId, path, value}: { blockId: string, path: string, value: ConfigFieldType }
-  ) => void
+function onSearchChange(e: Event): void {
+  emit('group-search', e)
 }
 
-export default GroupMembershipEditor
+function onGroupAdd(name: string): void {
+  const newGroup: IGroupMembership = {
+    group_key: name,
+    group_name: name,
+  }
+
+  userAddedGroups.value = [...userAddedGroups.value, newGroup]
+  selectedGroups.value = [...selectedGroups.value, newGroup]
+}
 </script>
 
 <style lang="css" scoped>

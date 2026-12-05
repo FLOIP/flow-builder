@@ -6,7 +6,7 @@
       @toggleSetContactProperty="onSetContactPropertyToggle"
       @changeContactPropertyType="resetMapping"
       @updateShouldUseCurrentBlockResponse="onShouldUseCurrentBlockResponseUpdate">
-      <template slot="entry-from-this-block">
+      <template #entry-from-this-block>
         <div class="mt-2 mb-2">
           <div
             v-if="choices.length === 0"
@@ -31,34 +31,34 @@
                 type="text"
                 class="form-control"
                 :placeholder="trans('flow-builder.enter-value')"
-                @input="setChoiceValue($event.target.value, choicePrompt)">
+                @input="setChoiceValue(($event.target as HTMLInputElement).value, choicePrompt)">
               <input
                 v-if="isNumberProperty"
                 :value="getChoiceValue(choicePrompt)"
                 type="number"
                 class="form-control"
                 :placeholder="trans('flow-builder.enter-value')"
-                @input="setChoiceValue(Number($event.target.value), choicePrompt)">
+                @input="setChoiceValue(Number(($event.target as HTMLInputElement).value), choicePrompt)">
               <vue-multiselect
                 v-if="isBooleanProperty"
-                :value="getBooleanChoiceValueOption(choicePrompt)"
+                :model-value="getBooleanChoiceValueOption(choicePrompt)"
                 :options="booleanChoiceValueOptions"
                 :show-labels="false"
                 :placeholder="trans('flow-builder.select-a-value')"
                 :preselect-first="true"
                 track-by="value"
                 label="description"
-                @input="setBooleanChoiceValueOption($event, choicePrompt)" />
+                @update:model-value="setBooleanChoiceValueOption($event, choicePrompt)" />
               <vue-multiselect
                 v-if="isMultipleChoiceProperty"
-                :value="getChoiceValueOption(choicePrompt)"
+                :model-value="getChoiceValueOption(choicePrompt)"
                 :options="choiceValueOptions"
                 :show-labels="false"
                 :placeholder="trans('flow-builder.select-a-value')"
                 :preselect-first="true"
                 track-by="value"
                 label="description"
-                @input="setChoiceValueOption($event, choicePrompt)" />
+                @update:model-value="setChoiceValueOption($event, choicePrompt)" />
             </div>
           </template>
         </div>
@@ -67,160 +67,122 @@
   </div>
 </template>
 
-<script lang="ts">
-import {defineComponent, PropType} from 'vue'
-import {mapGetters, mapMutations, mapActions} from 'vuex'
+<script setup lang="ts">
+import {computed} from 'vue'
 import VueMultiselect from 'vue-multiselect'
 import {find} from 'lodash'
 import {ISelectOneResponseBlock} from '@floip/flow-runner'
-import {lang} from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
+import type {ConfigFieldType} from '@/store/flow/utils/vuexBlockAndFlowHelpers'
+import {useTreesStore} from '@/store/trees/trees'
 import {choicesToExpression} from './expressionTransformers'
+
+interface ChoiceValueOption {
+  value: string,
+  description: string,
+}
 
 const NO_VALUE = 'NULL'
 
-export const SelectOneResponseBlockContactPropertyEditor = defineComponent({
-  components: {
-    VueMultiselect,
-  },
+const props = defineProps<{
+  block: ISelectOneResponseBlock,
+}>()
 
-  mixins: [lang],
+const flow = useFlowStore()
+const trees = useTreesStore()
 
-  props: {
-    block: {
-      type: Object as PropType<ISelectOneResponseBlock>,
-      required: true,
-    },
-  },
+const contactPropertyName = computed(() => props.block.config.set_contact_property?.[0].property_key)
 
-  computed: {
-    ...mapGetters([
-      'subscriberPropertyFields',
-    ]),
+const contactProperty = computed(() => find(
+  trees.subscriberPropertyFields,
+  contactProperty => contactProperty.name === contactPropertyName.value,
+) ?? null)
 
-    contactPropertyName() {
-      return this.block.config.set_contact_property?.[0].property_key
-    },
+const isTextProperty = computed(() => contactProperty.value?.data_type === 'text')
+const isNumberProperty = computed(() => contactProperty.value?.data_type === 'number')
+const isBooleanProperty = computed(() => contactProperty.value?.data_type === 'boolean')
+const isMultipleChoiceProperty = computed(() => contactProperty.value?.data_type === 'multiple_choice')
 
-    contactProperty() {
-      return find(this.subscriberPropertyFields, contactProperty => contactProperty.name === this.contactPropertyName) ?? null
-    },
+const choices = computed(() => props.block.config.choices)
 
-    isTextProperty() {
-      return this.contactProperty?.data_type === 'text'
-    },
+const choiceValueOptions = computed<ChoiceValueOption[]>(() => [
+  {value: NO_VALUE, description: trans('flow-builder.no-value')},
+  ...(contactProperty.value?.choices ?? []).map(({value, description}: {value: string, description?: string}) => ({
+    value,
+    description: description ?? value,
+  })),
+])
 
-    isNumberProperty() {
-      return this.contactProperty?.data_type === 'number'
-    },
+const booleanChoiceValueOptions = computed<ChoiceValueOption[]>(() => [
+  {value: NO_VALUE, description: trans('flow-builder.no-value')},
+  {value: 'TRUE', description: trans('flow-builder.true')},
+  {value: 'FALSE', description: trans('flow-builder.false')},
+])
 
-    isBooleanProperty() {
-      return this.contactProperty?.data_type === 'boolean'
-    },
+function getChoiceValue(choicePrompt: string): unknown {
+  return props.block.vendor_metadata?.floip?.ui_metadata?.set_contact_property?.property_value_mapping?.[choicePrompt]
+}
 
-    choices() {
-      return this.block.config.choices
-    },
+function setChoiceValue(choiceValue: unknown, choicePrompt: string): void {
+  flow.block_updateVendorMetadataByPath({
+    blockId: props.block.uuid,
+    path: `floip.ui_metadata.set_contact_property.property_value_mapping.${choicePrompt}`,
+    value: choiceValue as ConfigFieldType,
+  })
 
-    isMultipleChoiceProperty() {
-      return this.contactProperty?.data_type === 'multiple_choice'
-    },
+  flow.block_updateConfigByPath({
+    blockId: props.block.uuid,
+    path: 'set_contact_property[0].property_value',
+    value: choicesToExpression(
+      props.block.config.choices,
+      props.block.vendor_metadata?.floip?.ui_metadata?.set_contact_property?.property_value_mapping ?? {},
+    ),
+  })
+}
 
-    choiceValueOptions() {
-      return [
-        {value: NO_VALUE, description: this.trans('flow-builder.no-value')},
-        ...(this.contactProperty?.choices ?? []).map(({value, description}) => ({
-          value,
-          description: description ?? value,
-        })),
-      ]
-    },
+function resetMapping(): void {
+  void flow.block_resetContactPropertyMetadata({blockId: props.block.uuid})
+}
 
-    booleanChoiceValueOptions() {
-      return [
-        {value: NO_VALUE, description: this.trans('flow-builder.no-value')},
-        {value: 'TRUE', description: this.trans('flow-builder.true')},
-        {value: 'FALSE', description: this.trans('flow-builder.false')},
-      ]
-    },
-  },
+function removeMapping(): void {
+  flow.block_removeVendorMetadataByPath({
+    blockId: props.block.uuid,
+    path: 'floip.ui_metadata.set_contact_property',
+  })
+}
 
-  methods: {
-    ...mapMutations('flow', [
-      'block_updateVendorMetadataByPath',
-      'block_removeVendorMetadataByPath',
-      'block_updateConfigByPath',
-    ]),
-    ...mapActions('flow', [
-      'block_resetContactPropertyMetadata',
-    ]),
+function onSetContactPropertyToggle(shouldSetContactProperty: boolean): void {
+  if (shouldSetContactProperty) {
+    resetMapping()
+  } else {
+    removeMapping()
+  }
+}
 
-    getChoiceValue(choicePrompt) {
-      return this.block.vendor_metadata?.floip?.ui_metadata?.set_contact_property?.property_value_mapping?.[choicePrompt]
-    },
+function onShouldUseCurrentBlockResponseUpdate(shouldUseCurrentBlockResponse: boolean): void {
+  if (shouldUseCurrentBlockResponse) {
+    resetMapping()
+  } else {
+    removeMapping()
+  }
+}
 
-    setChoiceValue(choiceValue, choicePrompt) {
-      this.block_updateVendorMetadataByPath({
-        blockId: this.block.uuid,
-        path: `floip.ui_metadata.set_contact_property.property_value_mapping.${choicePrompt}`,
-        value: choiceValue,
-      })
+function getChoiceValueOption(choicePrompt: string): ChoiceValueOption | undefined {
+  const choiceValue = getChoiceValue(choicePrompt)
+  return choiceValueOptions.value.find(option => option.value === choiceValue)
+}
 
-      this.block_updateConfigByPath({
-        blockId: this.block.uuid,
-        path: 'set_contact_property[0].property_value',
-        value: choicesToExpression(
-          this.block.config.choices,
-          this.block.vendor_metadata?.floip?.ui_metadata?.set_contact_property?.property_value_mapping ?? {},
-        ),
-      })
-    },
+function setChoiceValueOption(choiceValueOption: ChoiceValueOption, choicePrompt: string): void {
+  setChoiceValue(choiceValueOption.value, choicePrompt)
+}
 
-    onSetContactPropertyToggle(shouldSetContactProperty: boolean) {
-      if (shouldSetContactProperty) {
-        this.resetMapping()
-      } else {
-        this.removeMapping()
-      }
-    },
+function getBooleanChoiceValueOption(choicePrompt: string): ChoiceValueOption | undefined {
+  const choiceValue = getChoiceValue(choicePrompt)
+  return booleanChoiceValueOptions.value.find(option => option.value === choiceValue)
+}
 
-    onShouldUseCurrentBlockResponseUpdate(shouldUseCurrentBlockResponse: boolean) {
-      if (shouldUseCurrentBlockResponse) {
-        this.resetMapping()
-      } else {
-        this.removeMapping()
-      }
-    },
-
-    resetMapping() {
-      this.block_resetContactPropertyMetadata({blockId: this.block.uuid})
-    },
-
-    removeMapping() {
-      this.block_removeVendorMetadataByPath({
-        blockId: this.block.uuid,
-        path: 'floip.ui_metadata.set_contact_property',
-      })
-    },
-
-    getChoiceValueOption(choicePrompt) {
-      const choiceValue = this.getChoiceValue(choicePrompt)
-      return this.choiceValueOptions.find(option => option.value === choiceValue)
-    },
-
-    setChoiceValueOption(choiceValueOption, choicePrompt) {
-      this.setChoiceValue(choiceValueOption.value, choicePrompt)
-    },
-
-    getBooleanChoiceValueOption(choicePrompt) {
-      const choiceValue = this.getChoiceValue(choicePrompt)
-      return this.booleanChoiceValueOptions.find(option => option.value === choiceValue)
-    },
-
-    setBooleanChoiceValueOption(choiceValueOption, choicePrompt) {
-      this.setChoiceValue(choiceValueOption?.value ?? '', choicePrompt)
-    },
-  },
-})
-
-export default SelectOneResponseBlockContactPropertyEditor
+function setBooleanChoiceValueOption(choiceValueOption: ChoiceValueOption | null, choicePrompt: string): void {
+  setChoiceValue(choiceValueOption?.value ?? '', choicePrompt)
+}
 </script>

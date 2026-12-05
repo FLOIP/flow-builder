@@ -1,0 +1,71 @@
+/**
+ * Runtime names voto5 imports from '@floip/flow-builder' (grep of voto5 resources/js, 2026-12-04).
+ * Type-only imports (IValidationStatus, IRootState, IEmptyState, IContactPropertyOption, IAudioFile,
+ * ValidationResult(s), ConfigFieldType) are checked by voto5's type-check, not here.
+ */
+export const CONSUMED_STORE_AND_HELPER_NAMES = [
+  'appConfig',
+  'builderConfig',
+  'defaultLocalisations',
+  'flowBuilderStore',
+  'createDefaultBlockTypeInstallerFor',
+  'validateBlockWithJsonSchema',
+  'prefixBlockLabelWithNextAvailableCopyNumber',
+  'findResourceVariantOverModesWith',
+  'BaseBlockStore',
+  'Core_CaseBlockStore',
+  'Core_OutputBlockStore',
+  'Core_RunFlowBlockStore',
+  'Core_SetContactPropertyBlockStore',
+  'Core_SetGroupMembershipBlockStore',
+  'MobilePrimitives_MessageBlockStore',
+  'MobilePrimitives_NumericResponseBlockStore',
+  'MobilePrimitives_OpenResponseBlockStore',
+  'MobilePrimitives_SelectOneResponseBlockStore',
+]
+
+export const CONSUMED_COMPONENT_NAMES = [
+  'Home',
+  'NewFlow',
+  'ImportFlow',
+  'FetchFlow',
+  'InteractionDesigner',
+  'TreeBuilderToolbar',
+  'FlowEditor',
+  'Block',
+  'BlockExit',
+  'BlockTitle',
+  'BlockOutputBranchingConfig',
+  'ResourceViewer',
+  'ResourceViewerBlock',
+  'PerModeResourceEditor',
+  'GenericContactPropertyEditor',
+  'SelectOneResponseBlockContactPropertyEditor',
+  'NumericEditor',
+  'ExpressionInput',
+  'MarkdownView',
+  'ValidationMessage',
+  'TagSelector',
+  'Core_CaseBlock',
+  'Core_OutputBlock',
+  'Core_RunFlowBlock',
+  'Core_SetContactPropertyBlock',
+  'Core_SetGroupMembershipBlock',
+  'MobilePrimitives_MessageBlock',
+  'MobilePrimitives_NumericResponseBlock',
+  'MobilePrimitives_OpenResponseBlock',
+  'MobilePrimitives_SelectOneResponseBlock',
+]
+
+/** Names voto5 re-registers globally to replace flow-builder's own (voto5 routes/groups/flowBuilder.ts). */
+export const HOST_OVERRIDABLE_COMPONENT_NAMES = [
+  'FlowEditor',
+  'ResourceViewer',
+  'PerModeResourceEditor',
+  'ResourceViewerBlock',
+  'Block',
+  'BlockExit',
+  'BlockTitle',
+  'GenericContactPropertyEditor',
+  'AudioLibrarySelection',
+]

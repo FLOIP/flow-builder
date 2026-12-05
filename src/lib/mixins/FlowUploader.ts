@@ -1,6 +1,5 @@
-import Vue from 'vue'
+import type {Directive} from 'vue'
 import {chain, extend} from 'lodash'
-import Component from 'vue-class-component'
 
 // For now, we're using flowjs 2.0.0 to match with existing backend server of Viamo
 // see readme to see an example of resumeableAudioUpload() controller implementation to handle GET & POST requests from flowjs
@@ -13,78 +12,79 @@ const dispatch = (el: HTMLElement, name: string, data: {}): void => {
   }), {data}))
 }
 
-@Component({
-  directives: {
-    'flow-uploader': {
-      /**
-       * This binding provides a bridge between Flow and vuejs such that we can continue using our resumable backend
-       */
-      bind(el, binding) {
-        const {
-          accept,
-          target,
-          token: upload_token,
-        } = binding.value
-        const uploader = new Flow({
-          target,
-          singleFile: true,
-          // kbytes, chunked?  ¯\_(ツ)_/¯
-          chunkSize: 1024 * 512,
-          query: {upload_token},
-        })
+interface FlowUploaderOptions {
+  accept?: string,
+  target: string,
+  token?: string,
+}
 
-        if (!uploader.support) {
-          // Your browser doesn't support HTML5 uploads; please try Firefox or Chrome.
-          return
-        }
+/**
+ * `v-flow-uploader`: bridges Flow and Vue so we can keep using the resumable upload backend.
+ * Replaces the `FlowUploader` class mixin, which only registered this directive.
+ */
+export const vFlowUploader: Directive<HTMLElement, FlowUploaderOptions> = {
+  mounted(el, binding) {
+    const {
+      accept,
+      target,
+      token: upload_token,
+    } = binding.value
+    const uploader = new Flow({
+      target,
+      singleFile: true,
+      // kbytes, chunked?  ¯\_(ツ)_/¯
+      chunkSize: 1024 * 512,
+      query: {upload_token},
+    })
 
-        extend(el.style, {overflow: 'hidden'})
-        uploader.assignBrowse([el])
+    if (!uploader.support) {
+      // Your browser doesn't support HTML5 uploads; please try Firefox or Chrome.
+      return
+    }
 
-        // eslint-disable-next-line lodash/chaining
-        chain(el.children)
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-          .find({
-            tagName: 'INPUT',
-            type: 'file',
-          } as any)
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore: Property 'accept' does not exist on type
-          .assign({accept})
-          .value()
+    extend(el.style, {overflow: 'hidden'})
+    uploader.assignBrowse([el])
 
-        // todo: migrate to proxied catch-all handler (voto5 legacy todo)
-        // uploader.on('catchAll', (name, file/*or files*/, e) => console.debug(name))
+    // eslint-disable-next-line lodash/chaining
+    chain(el.children)
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      .find({
+        tagName: 'INPUT',
+        type: 'file',
+      } as any)
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore: Property 'accept' does not exist on type
+      .assign({accept})
+      .value()
 
-        // todo: when do we call upload on a multiselect-upload and file-added triggered multiple times? (voto5 legacy todo)
-        // uploader.upload()
-        // uploader.on('fileAdded', (file, e) => dispatch(el, 'filesSubmitted', {file, uploader}))
-        uploader.on('filesSubmitted', (files: any, _even: any) => dispatch(el, 'filesSubmitted', {
-          files,
-          uploader,
-          // uploader.upload()
-        }))
-        uploader.on('fileProgress', (file: any, _event: any) => dispatch(el, 'fileProgress', {
-          file,
-          uploader,
-        }))
-        uploader.on('fileSuccess', (file: any, json: any) => dispatch(el, 'fileSuccess', {
-          file,
-          uploader,
-          json,
-          // uploader.cancel()
-        }))
-        uploader.on('error', (message: any, file: any) => dispatch(el, 'fileError', {
-          file,
-          uploader,
-          message,
-          // uploader.cancel()
-        }))
-      },
+    // todo: migrate to proxied catch-all handler (voto5 legacy todo)
+    // uploader.on('catchAll', (name, file/*or files*/, e) => console.debug(name))
 
-      // unbind(el, binding) {
-      // },
-    },
+    // todo: when do we call upload on a multiselect-upload and file-added triggered multiple times? (voto5 legacy todo)
+    // uploader.upload()
+    // uploader.on('fileAdded', (file, e) => dispatch(el, 'filesSubmitted', {file, uploader}))
+    uploader.on('filesSubmitted', (files: any, _even: any) => dispatch(el, 'filesSubmitted', {
+      files,
+      uploader,
+      // uploader.upload()
+    }))
+    uploader.on('fileProgress', (file: any, _event: any) => dispatch(el, 'fileProgress', {
+      file,
+      uploader,
+    }))
+    uploader.on('fileSuccess', (file: any, json: any) => dispatch(el, 'fileSuccess', {
+      file,
+      uploader,
+      json,
+      // uploader.cancel()
+    }))
+    uploader.on('error', (message: any, file: any) => dispatch(el, 'fileError', {
+      file,
+      uploader,
+      message,
+      // uploader.cancel()
+    }))
   },
-})
-export default class FlowUploader extends Vue {}
+}
+
+export default vFlowUploader

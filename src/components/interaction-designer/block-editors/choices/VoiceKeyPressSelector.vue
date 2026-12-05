@@ -8,18 +8,20 @@
   </select>
 </template>
 
-<script>
-import CommonVoiceChoiceConfig from './mixins/CommonVoiceChoiceConfig.vue'
+<script setup lang="ts">
+import {IChoice, ISelectOneResponseBlock} from '@floip/flow-runner'
+import {useCommonVoiceChoiceConfig} from './mixins/useCommonVoiceChoiceConfig'
 
-export default {
-  extends: CommonVoiceChoiceConfig,
-  props: {
-    disabled: {
-      type: Boolean,
-      default: false,
-    },
-  },
-}
+const props = withDefaults(defineProps<{
+  block: ISelectOneResponseBlock,
+  currentChoice: IChoice,
+  index: number,
+  disabled?: boolean,
+}>(), {
+  disabled: false,
+})
+
+const {options, keypress} = useCommonVoiceChoiceConfig(props)
 </script>
 
 <style scoped>

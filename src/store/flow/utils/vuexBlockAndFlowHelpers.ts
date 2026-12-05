@@ -1,11 +1,10 @@
-import Vue from 'vue'
 import {toPath} from 'lodash'
 import {IContext, findBlockOnActiveFlowWith, IBlock, IChoice, findFlowWith, IFlow, IBlockExit, findBlockExitWith} from '@floip/flow-runner'
 
 export type ConfigFieldType = object | string | number | boolean | undefined | null
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function makePath(block: any, rawPath: string): [object, string] {
+function makePath(block: any, rawPath: string): [any, string] {
   const path = toPath(rawPath)
 
   let pointer = block
@@ -13,7 +12,7 @@ function makePath(block: any, rawPath: string): [object, string] {
     const name = path.shift()!
 
     if (typeof pointer[name] === 'undefined') {
-      Vue.set(pointer, name, {})
+      pointer[name] = {}
     }
     pointer = pointer[name]
   }
@@ -29,7 +28,7 @@ export function updateBlockValueByPath(
 ): void {
   const base = findBlockOnActiveFlowWith(blockId, state as IContext)
   const [pointer, key] = makePath(base, path)
-  Vue.set(pointer, key, value)
+  pointer[key] = value
 }
 
 export function updateBlockExitValueByPath(
@@ -42,7 +41,7 @@ export function updateBlockExitValueByPath(
   const block = findBlockOnActiveFlowWith(blockId, state as IContext)
   const base = findBlockExitWith(exitId, block)
   const [pointer, key] = makePath(base, path)
-  Vue.set(pointer, key, value)
+  pointer[key] = value
 }
 
 export function removeBlockExitValueByPath(
@@ -54,7 +53,7 @@ export function removeBlockExitValueByPath(
   const block = findBlockOnActiveFlowWith(blockId, state as IContext)
   const base = findBlockExitWith(exitId, block)
   const [pointer, key] = makePath(base, path)
-  Vue.delete(pointer, key)
+  delete pointer[key]
 }
 
 export function deleteChoiceValueByPath(
@@ -63,7 +62,7 @@ export function deleteChoiceValueByPath(
   path: string,
 ): void {
   const [pointer, key] = makePath(choice, path)
-  Vue.delete(pointer, key)
+  delete pointer[key]
 }
 
 export function removeBlockValueByPath(
@@ -74,7 +73,7 @@ export function removeBlockValueByPath(
   const base = findBlockOnActiveFlowWith(blockId, state as IContext)
   const [pointer, key] = makePath(base, path)
 
-  Vue.delete(pointer, key)
+  delete pointer[key]
 }
 
 export function updateFlowValueByPath(
@@ -85,7 +84,7 @@ export function updateFlowValueByPath(
 ): void {
   const base = findFlowWith(flowId, state as IContext)
   const [pointer, key] = makePath(base, path)
-  Vue.set(pointer, key, value)
+  pointer[key] = value
 }
 
 export function removeFlowValueByPath(
@@ -96,5 +95,5 @@ export function removeFlowValueByPath(
   const base = findFlowWith(flowId, state as IContext)
   const [pointer, key] = makePath(base, path)
 
-  Vue.delete(pointer, key)
+  delete pointer[key]
 }

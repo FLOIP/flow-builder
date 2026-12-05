@@ -1,5 +1,5 @@
 import {marked} from 'marked'
-import * as DOMPurify from 'dompurify'
+import DOMPurify from 'dompurify'
 
 export const SIMPLE_TYPOGRAPHY = ['b', 'i', 'strong', 'em']
 

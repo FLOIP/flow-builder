@@ -4,70 +4,42 @@
   <dl
     v-if="definitions"
     class="block-output-branching-explanations">
-    <template v-for="(definition, i) in definitions">
-      <dt :key="`${i}-dt`">
+    <template
+      v-for="(definition, i) in definitions"
+      :key="i">
+      <dt>
         {{ definition.title }}
       </dt>
-      <dd :key="`${i}-dd`">
+      <dd>
         <markdown-view :markdown="definition.description" />
       </dd>
     </template>
   </dl>
 </template>
 
-<script lang="ts">
-import {defineComponent} from 'vue'
-import {lang} from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {trans} from '@/lib/filters/lang'
 import {IBlockClass, IExplanatoryText} from '@/lib/types'
+import {useTreesStore} from '@/store/trees/trees'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 
-export const BlockOutputBranchingExplanations = defineComponent({
-  name: 'BlockOutputBranchingExplanations',
-  components: {
-    MarkdownView,
-  },
-  props: {
-    blockType: {
-      type: String,
-      required: true,
-    },
-    branchingType: {
-      type: String,
-      required: true,
-    },
-  },
-  computed: {
-    blockClasses(): Record<string, IBlockClass> {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (this as any).$store.state.trees.ui.blockClasses
-    },
-    blockClass(): IBlockClass {
-      return this.blockClasses[this.blockType]
-    },
-    explanatoryTexts(): IExplanatoryText[] {
-      return this.blockClass.explanatory_texts ?? [] as IExplanatoryText[]
-    },
-    definitions() {
-      const definitions = []
+const props = defineProps<{
+  blockType: string,
+  branchingType: string,
+}>()
 
-      for (let i = 0; i < this.explanatoryTexts.length; i += 1) {
-        const text: IExplanatoryText = this.explanatoryTexts[i]
+const trees = useTreesStore()
 
-        if (
-          text.show_for_branching_types === undefined
-          || text.show_for_branching_types.includes(this.branchingType)
-        ) {
-          definitions.push({
-            title: lang.trans(text.title),
-            description: lang.trans(text.description),
-          })
-        }
-      }
+const blockClasses = computed((): Record<string, IBlockClass> => trees.ui.blockClasses)
+const blockClass = computed((): IBlockClass => blockClasses.value[props.blockType])
+const explanatoryTexts = computed((): IExplanatoryText[] => blockClass.value.explanatory_texts ?? [] as IExplanatoryText[])
 
-      return definitions
-    },
-  },
-})
-
-export default BlockOutputBranchingExplanations
+const definitions = computed(() => explanatoryTexts.value
+  .filter((text) => text.show_for_branching_types === undefined
+    || text.show_for_branching_types.includes(props.branchingType))
+  .map((text) => ({
+    title: trans(text.title),
+    description: trans(text.description),
+  })))
 </script>

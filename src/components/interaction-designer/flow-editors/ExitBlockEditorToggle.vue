@@ -8,10 +8,10 @@
           :class="{active: isExitBlock}"
           @click="toggleExitBlock">
           <template v-if="isExitBlock">
-            {{ 'flow-builder.unset-as-exit-block' | trans }}
+            {{ trans('flow-builder.unset-as-exit-block') }}
           </template>
           <template v-else>
-            {{ 'flow-builder.set-as-exit-block' | trans }}
+            {{ trans('flow-builder.set-as-exit-block') }}
           </template>
         </button>
       </div>
@@ -19,37 +19,31 @@
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
-import {namespace} from 'vuex-class'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock, IFlow} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  flow: IFlow,
+  blockId?: IBlock['uuid'],
+  isEditable?: boolean,
+  hasClipboard?: boolean,
+}>(), {
+  blockId: '',
+  isEditable: true,
+  hasClipboard: false,
+})
 
-@Component({})
-export class ExitBlockEditorToggle extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly flow!: IFlow
-  // Toggle for particular block
-  @Prop({type: String, default: ''}) readonly blockId!: IBlock['uuid']
-  @Prop({type: Boolean, default: true}) readonly isEditable!: boolean
-  // TODO: Validate use of the variable
-  @Prop({type: Boolean, default: false}) readonly hasClipboard!: boolean
+const flowStore = useFlowStore()
 
-  get isExitBlock(): boolean {
-    return this.blockId === this.flow.exit_block_id
-  }
+const isExitBlock = computed(() => props.blockId === props.flow.exit_block_id)
 
-  toggleExitBlock(): void {
-    this.flow_setExitBlockId({
-      flowId: this.flow.uuid,
-      blockId: this.isExitBlock ? '' : this.blockId,
-    })
-  }
-
-  @flowVuexNamespace.Mutation flow_setExitBlockId!: ({flowId, blockId}: {flowId: string, blockId: IBlock['uuid']}) => void
+function toggleExitBlock(): void {
+  flowStore.flow_setExitBlockId({
+    flowId: props.flow.uuid,
+    blockId: isExitBlock.value ? '' : props.blockId,
+  })
 }
-
-export default ExitBlockEditorToggle
 </script>

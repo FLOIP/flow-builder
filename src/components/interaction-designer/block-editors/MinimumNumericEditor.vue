@@ -1,37 +1,31 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/validation_minimum`">
+    :message-key="`block/${block!.uuid}/config/validation_minimum`">
     <div
       class="minimum-numeric-editor"
       data-cy="minimum-numeric--editor">
       <numeric-editor
         v-model.number="minValue"
         :regex-numeric-filtering="'[0-9]'"
-        :label="'flow-builder.minimum-value-(inclusive)' | trans"
-        :placeholder="'flow-builder.enter-value' | trans"
+        :label="trans('flow-builder.minimum-value-(inclusive)')"
+        :placeholder="trans('flow-builder.enter-value')"
         :valid-state="isValid" />
     </div>
   </validation-message>
 </template>
 
-<script lang="ts">
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types,@typescript-eslint/strict-boolean-expressions */
-import Lang from '@/lib/filters/lang'
-import Component, {mixins} from 'vue-class-component'
-import {Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class MinimumNumericEditor extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
+const props = withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 
-  get minValue() {
-    return this.block.config.validation_minimum
-  }
-  set minValue(value) {
-    this.$emit('commitValidationMinimumChange', value)
-  }
-}
-export default MinimumNumericEditor
+const emit = defineEmits<{commitValidationMinimumChange: [value: number | undefined]}>()
+
+const minValue = computed<number | undefined>({
+  get: () => props.block!.config.validation_minimum as number | undefined,
+  set: (value) => emit('commitValidationMinimumChange', value),
+})
 </script>

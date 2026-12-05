@@ -1,55 +1,37 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/maximum_choices`">
+    :message-key="`block/${block!.uuid}/config/maximum_choices`">
     <div class="maximum-choices-editor">
       <numeric-editor
         v-model.number="maxChoices"
         data-cy="maximum-choices--editor"
         :regex-numeric-filtering="'[0-9]'"
-        :label="'flow-builder.maximum-choices' | trans"
-        :placeholder="'flow-builder.enter-value' | trans"
+        :label="trans('flow-builder.maximum-choices')"
+        :placeholder="trans('flow-builder.enter-value')"
         :valid-state="isValid" />
     </div>
   </validation-message>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {Component, Prop} from 'vue-property-decorator'
-import {ISelectManyResponseBlock} from '@floip/flow-runner/src/model/block/ISelectManyResponseBlock'
-import {namespace} from 'vuex-class'
-import {BLOCK_TYPE} from '@/store/flow/block-types/MobilePrimitives_SelectManyResponseBlockStore'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {isNumber} from 'lodash'
-import {IBlock} from '@floip/flow-runner'
-// import {ISelectManyResponseBlockConfig} from '@floip/flow-runner'
+import {ISelectManyResponseBlock} from '@floip/flow-runner/src/model/block/ISelectManyResponseBlock'
+import {trans} from '@/lib/filters/lang'
+import {BLOCK_TYPE} from '@/store/flow/block-types/MobilePrimitives_SelectManyResponseBlockStore'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
 
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-const builderVuexNamespace = namespace('builder')
+const props = withDefaults(defineProps<{block?: ISelectManyResponseBlock}>(), {block: undefined})
 
-@Component({})
-export class MaximumChoicesEditor extends mixins(Lang) {
-  @Prop() readonly block!: ISelectManyResponseBlock
-
-  mounted(): void {
-    // todo: dispatch default value onto block
-  }
-
-  // eslint-disable-next-line line-comment-position
-  get maxChoices(): number | string { //ISelectManyResponseBlockConfig['minimum_choices'] {
-    const max = this.block.config.maximum_choices
+const maxChoices = computed<number | string>({
+  get: () => {
+    const max = props.block!.config.maximum_choices
     return isNumber(max) ? max : ''
-  }
-
-  // eslint-disable-next-line line-comment-position
-  set maxChoices(value: number | string) { //ISelectManyResponseBlockConfig['minimum_choices']) {
-    const {uuid: blockId} = this.block
-    this.setMaxChoices({blockId, value: isNumber(value) ? value : undefined})
-  }
-
-  @blockVuexNamespace.Action setMaxChoices!: ({blockId, value}: {blockId: IBlock['uuid'], value?: number}) => void
-}
-
-export default MaximumChoicesEditor
+  },
+  set: (value) => {
+    const {uuid: blockId} = props.block!
+    void dispatchBlockTypeAction(BLOCK_TYPE, 'setMaxChoices', {blockId, value: isNumber(value) ? value : undefined})
+  },
+})
 </script>

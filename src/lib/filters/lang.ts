@@ -1,46 +1,33 @@
-import Vue from 'vue'
-import {Component} from 'vue-property-decorator'
-
 type globalType = typeof global & {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Lang: any,
 }
 const thisGlobal: globalType = global as globalType
 
-const proxy = (name: string, args: any) => (thisGlobal.Lang ? thisGlobal.Lang[name].apply(thisGlobal.Lang, args) : args[0])
-const createProxy = (name: string) => function () {
-  return proxy(name, arguments)
+/** Translates through the global `Lang` (lang.js) that `configure` installs; returns the key when it is absent. */
+export function trans(translation: string, interpolations?: object): string {
+  return thisGlobal.Lang ? thisGlobal.Lang.trans(translation, interpolations) : translation
 }
 
-// For vue-class based components
-@Component({
-  filters: {
-    trans: createProxy('trans'),
-    choice: createProxy('choice'),
-  },
-})
-class Lang extends Vue {
-  trans(translation: string, interpolations?: object) {
-    return thisGlobal.Lang.trans(translation, interpolations)
-  }
-
-  // Useful when calling Lang.trans in a store for eg.
-  static trans(translation: string, interpolations?: object) {
-    return thisGlobal.Lang.trans(translation, interpolations)
-  }
-
-  /**
-   * `transIf(condition, ...)` should only be used when we encounter an issue with `:disabled="!condition"` approach
-   * eg: for v-b-tooltip, we may need to remove completely the tooltip on block view mode
-   */
-  transIf(condition: boolean, translation: string) {
-    if (condition) {
-      return this.trans(translation)
-    }
-    return ''
-  }
+export function choice(translation: string, count: number, interpolations?: object): string {
+  return thisGlobal.Lang ? thisGlobal.Lang.choice(translation, count, interpolations) : translation
 }
+
+/**
+ * `transIf(condition, ...)` should only be used when we encounter an issue with `:disabled="!condition"` approach
+ * eg: for tooltips, we may need to remove completely the tooltip on block view mode
+ */
+export function transIf(condition: boolean, translation: string): string {
+  return condition ? trans(translation) : ''
+}
+
+/** Replaces the `Lang` class mixin and the `trans` template filter: `const {trans} = useLang()`. */
+export function useLang(): {trans: typeof trans, choice: typeof choice, transIf: typeof transIf} {
+  return {trans, choice, transIf}
+}
+
+const Lang = {trans, choice, transIf}
 
 export default Lang
 
-// For non vue-class based components
 export const lang = Lang

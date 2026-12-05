@@ -1,37 +1,31 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/validation_maximum`">
+    :message-key="`block/${block!.uuid}/config/validation_maximum`">
     <div
       class="maximum-numeric-editor"
       data-cy="maximum-numeric--editor">
       <numeric-editor
         v-model.number="maxValue"
         :regex-numeric-filtering="'[0-9]'"
-        :label="'flow-builder.maximum-value-(inclusive)' | trans"
-        :placeholder="'flow-builder.enter-value' | trans"
+        :label="trans('flow-builder.maximum-value-(inclusive)')"
+        :placeholder="trans('flow-builder.enter-value')"
         :valid-state="isValid" />
     </div>
   </validation-message>
 </template>
 
-<script lang="ts">
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types,@typescript-eslint/strict-boolean-expressions */
-import Lang from '@/lib/filters/lang'
-import Component, {mixins} from 'vue-class-component'
-import {Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class MaximumNumericEditor extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
+const props = withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 
-  get maxValue() {
-    return this.block.config.validation_maximum
-  }
-  set maxValue(value) {
-    this.$emit('commitValidationMaximumChange', value)
-  }
-}
-export default MaximumNumericEditor
+const emit = defineEmits<{commitValidationMaximumChange: [value: number | undefined]}>()
+
+const maxValue = computed<number | undefined>({
+  get: () => props.block!.config.validation_maximum as number | undefined,
+  set: (value) => emit('commitValidationMaximumChange', value),
+})
 </script>

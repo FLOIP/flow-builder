@@ -3,5 +3,5 @@ export {default as PerLanguageResourceEditorRow} from './PerLanguageResourceEdit
 export {default as PerModeResourceEditorRow} from './PerModeResourceEditorRow.vue'
 export {default as PerLanguageResourceEditor} from './PerLanguageResourceEditor.vue'
 export {default as PerModeResourceEditor} from './PerModeResourceEditor.vue'
+export {default as ResourceVariantTextEditor} from './ResourceVariantTextEditor.vue'
 export * from './ResourceEditor.model'
-export * from './ResourceVariantTextEditor.vue'

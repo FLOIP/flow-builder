@@ -7,30 +7,35 @@
       class="form-control"
       :class="{ 'is-invalid': isInvalid }"
       :placeholder="placeholder"
-      :value="value"
+      :value="modelValue"
       :rows="rows"
-      @keydown="$emit('keydown', $event)"
-      @input="$emit('input', $event.target.value)" />
+      @keydown="emit('keydown', $event)"
+      @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)" />
     <slot />
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop, Vue} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed} from 'vue'
 
-@Component({})
-export class TextEditor extends Vue {
-  @Prop({type: [String, Number], required: true}) readonly label!: string | number
-  @Prop({type: String, default: 'text-primary'}) readonly labelClass!: string
-  @Prop({type: String, required: true}) readonly placeholder!: string
-  @Prop({type: String, required: false}) readonly value?: string
-  @Prop({type: Boolean}) readonly validState?: boolean
-  @Prop({type: Number, default: 1}) readonly rows!: number
+const props = withDefaults(defineProps<{
+  label: string | number,
+  labelClass?: string,
+  placeholder: string,
+  modelValue?: string,
+  validState?: boolean,
+  rows?: number,
+}>(), {
+  labelClass: 'text-primary',
+  modelValue: undefined,
+  validState: false,
+  rows: 1,
+})
 
-  get isInvalid(): boolean {
-    return typeof this.validState === 'boolean' && !this.validState
-  }
-}
+const emit = defineEmits<{
+  'update:modelValue': [value: string],
+  keydown: [event: KeyboardEvent],
+}>()
 
-export default TextEditor
+const isInvalid = computed(() => typeof props.validState === 'boolean' && !props.validState)
 </script>

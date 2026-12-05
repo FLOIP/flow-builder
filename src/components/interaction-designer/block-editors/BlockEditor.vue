@@ -19,34 +19,26 @@
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component} from 'vue-property-decorator'
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {useBuilderStore} from '@/store/builder'
+import {useFlowStore} from '@/store/flow'
 
-const builderNamespace = namespace('builder')
-const flowNamespace = namespace('flow')
+const builder = useBuilderStore()
+const flow = useFlowStore()
 
-@Component({})
-export class BlockEditor extends mixins(Lang) {
-  @builderNamespace.Getter activeBlock?: IBlock
-  @builderNamespace.Getter interactionDesignerHeaderBoundingClientRect!: DOMRect
-  @flowNamespace.Getter activeFlow?: IFlow
+const activeBlock = computed(() => builder.activeBlock)
+const activeFlow = computed(() => flow.activeFlow)
 
-  get topPosition(): string {
-    // the interaction designer header may change:
-    // - top: related to how the builder is embedded in the consumer UI, eg: there might be other elements above it
-    // - height: related to which toolbar elements are visible, eg: 'multi-select blocks' toolbar is not always visible,
-    //   same for the validations
-    const {top, height} = this.interactionDesignerHeaderBoundingClientRect
-    const correction = 5
-    return `${top + height + correction}px`
-  }
-}
-
-export default BlockEditor
+const topPosition = computed((): string => {
+  // the interaction designer header may change:
+  // - top: related to how the builder is embedded in the consumer UI, eg: there might be other elements above it
+  // - height: related to which toolbar elements are visible, eg: 'multi-select blocks' toolbar is not always visible,
+  //   same for the validations
+  const {top, height} = builder.interactionDesignerHeaderBoundingClientRect
+  const correction = 5
+  return `${top + height + correction}px`
+})
 </script>
 
 <style lang="scss">

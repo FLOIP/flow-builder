@@ -5,7 +5,7 @@
     <slot name="vendor-header" />
     <div class="resource-viewer-contents">
       <resource-viewer-block
-        v-for="block in activeFlow?.blocks ?? []"
+        v-for="block in flow.activeFlow?.blocks ?? []"
         v-show="visibleBlocks === null || visibleBlocks.includes(block.uuid)"
         :id="`block/${block.uuid}`"
         :key="block.uuid"
@@ -16,42 +16,28 @@
   </div>
 </template>
 
-<script lang="ts">
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {onMounted} from 'vue'
 import {debounce} from 'lodash'
-import {mapActions, mapGetters} from 'vuex'
 import {DEBOUNCE_FLOW_PERSIST_MS} from '@/lib/constants'
+import {useFlowStore} from '@/store/flow'
+import {useBuilderStore} from '@/store/builder'
 
-export default {
-  name: 'ResourceViewer',
-  mixins: [Lang],
-  props: {
-    visibleBlocks: {
-      type: Array,
-      // if null, all blocks are visible
-      default: () => null,
-    },
-  },
-  computed: {
-    ...mapGetters({
-      activeFlow: 'flow/activeFlow',
-    }),
-    id() {
-      return this.$route.params.id
-    },
-  },
-  mounted() {
-    console.debug('VueJS flow resources viewer mounted!')
-  },
-  methods: {
-    ...mapActions('builder', [
-      'persistFlowAndHandleUiState',
-    ]),
-    debounce_persistFlow: debounce(function () {
-      return this.persistFlowAndHandleUiState()
-    }, DEBOUNCE_FLOW_PERSIST_MS),
-  },
-}
+withDefaults(defineProps<{
+  // if null, all blocks are visible
+  visibleBlocks?: string[] | null,
+}>(), {
+  visibleBlocks: null,
+})
+
+const flow = useFlowStore()
+const builder = useBuilderStore()
+
+const debounce_persistFlow = debounce(() => builder.persistFlowAndHandleUiState(), DEBOUNCE_FLOW_PERSIST_MS)
+
+onMounted(() => {
+  console.debug('VueJS flow resources viewer mounted!')
+})
 </script>
 
 <style lang="scss">

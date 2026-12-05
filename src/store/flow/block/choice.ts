@@ -11,10 +11,9 @@ import {
   ISelectOneResponseBlock,
   ValidationException,
 } from '@floip/flow-runner'
-import {ActionTree, GetterTree, MutationTree} from 'vuex'
+import {ActionTree, GetterTree, MutationTree} from '@/store/flow/block-types/registry'
 import {deleteChoiceValueByPath} from '@/store/flow/utils/vuexBlockAndFlowHelpers'
 import {IEmptyState} from '@/store/flow/block-types/BaseBlockStore'
-import Vue from 'vue'
 import {choiceToTestExpression} from '@/components/interaction-designer/block-editors/choices/expressionTransformers'
 
 export const BLOCK_RESPONSE_EXPRESSION = 'block.response'
@@ -113,8 +112,7 @@ export const actions: ActionTree<IEmptyState, IRootState> = {
     {blockId, resourceId, value}: { blockId: IBlock['uuid'], resourceId: IResource['uuid'], value: string },
   ) {
     const choice = getters.choice_findChoice(blockId, resourceId)
-    Vue.set(choice, 'ivr_test', {})
-    Vue.set(choice.ivr_test as object, 'test_expression', value)
+    choice.ivr_test = {test_expression: value}
   },
 
   /**
@@ -164,7 +162,7 @@ export const actions: ActionTree<IEmptyState, IRootState> = {
     const expressionValue = choiceToTestExpression(value)
 
     if (choice?.text_tests === undefined) {
-      Vue.set(choice, 'text_tests', [])
+      choice.text_tests = []
     }
 
     let testIndex = 0

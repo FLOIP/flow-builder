@@ -10,7 +10,7 @@
       </button>
     </div>
 
-    <b-modal
+    <FbModal
       ref="edit-choice-mapping-modal"
       :ok-title="trans('flow-builder.close')"
       :title="trans('flow-builder.choice-options')"
@@ -46,13 +46,13 @@
                 :data-cy="`text-tab-${iso_639_3}`"
                 :class="{'active': !hasVoiceMode && hasTextMode && index === 0}"
                 :href="`#nav-lang-${languageId}`"
-                :title="language || trans('flow-builder.unknown-language')"
+                :title="languageLabel(language)"
                 aria-controls="nav-profile"
                 aria-selected="false"
                 class="nav-item nav-link"
                 data-toggle="tab"
                 role="tab">
-                {{ trans('flow-builder.data-type-text') }} ({{ language || trans('flow-builder.unknown-language') }})
+                {{ trans('flow-builder.data-type-text') }} ({{ languageLabel(language) }})
               </a>
             </template>
           </div>
@@ -92,63 +92,56 @@
       <div v-else>
         {{ trans('flow-builder.cannot-map-choices-hint') }}
       </div>
-    </b-modal>
+    </FbModal>
   </div>
 </template>
 
-<script>
-import {BModal} from 'bootstrap-vue'
-import Lang from '@/lib/filters/lang'
-import {mapGetters} from 'vuex'
+<script setup lang="ts">
+import {computed, useTemplateRef} from 'vue'
 import {ISelectOneResponseBlock} from '@floip/flow-runner'
+import {FbModal} from '@/components/ui'
+import type {ModalHandle} from '@/components/ui/modal'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 import VoiceMappingTable from './VoiceMappingTable.vue'
 import TextMappingTable from './TextMappingTable.vue'
 
-export default {
-  name: 'ChoiceMappingModal',
-  components: {
-    BModal,
-    VoiceMappingTable,
-    TextMappingTable,
-  },
-  mixins: [Lang],
+defineProps<{
+  block: ISelectOneResponseBlock,
+}>()
 
-  props: {
-    block: {
-      type: ISelectOneResponseBlock,
-      required: true,
-    },
-  },
+const flow = useFlowStore()
+const editChoiceMappingModal = useTemplateRef<ModalHandle>('edit-choice-mapping-modal')
 
-  computed: {
-    ...mapGetters('flow', ['activeFlow', 'hasTextMode', 'hasVoiceMode']),
-    textLanguages() {
-      return this.hasTextMode === true ? this.activeFlow.languages : []
-    },
-    shouldHaveTabs() {
-      return this.hasVoiceMode === true || (this.hasTextMode === true && this.activeFlow.languages.length > 0)
-    },
-  },
-  methods: {
-    showModal() {
-      const editFlowModal = this.$refs['edit-choice-mapping-modal']
-      if (editFlowModal !== undefined) {
-        editFlowModal.show()
-      } else {
-        console.error('showModal', 'ref `edit-choice-mapping-modal` not found')
-      }
-    },
-    hideModal() {
-      const editFlowModal = this.$refs['edit-choice-mapping-modal']
-      if (editFlowModal !== undefined) {
-        editFlowModal.hide()
-      } else {
-        console.error('hideModal', 'ref `edit-choice-mapping-modal` not found')
-      }
-    },
-  },
+const hasTextMode = computed(() => flow.hasTextMode)
+const hasVoiceMode = computed(() => flow.hasVoiceMode)
 
+const textLanguages = computed(() => (hasTextMode.value === true ? flow.activeFlow!.languages : []))
+
+const shouldHaveTabs = computed(() => hasVoiceMode.value === true
+  || (hasTextMode.value === true && flow.activeFlow!.languages.length > 0))
+
+function languageLabel(language?: string): string {
+  return language ? language : trans('flow-builder.unknown-language')
 }
+
+function showModal(): void {
+  if (editChoiceMappingModal.value) {
+    editChoiceMappingModal.value.show()
+  } else {
+    console.error('showModal', 'ref `edit-choice-mapping-modal` not found')
+  }
+}
+
+function hideModal(): void {
+  if (editChoiceMappingModal.value) {
+    editChoiceMappingModal.value.hide()
+  } else {
+    console.error('hideModal', 'ref `edit-choice-mapping-modal` not found')
+  }
+}
+
+defineExpose({showModal, hideModal})
 </script>
 
 <style lang="scss" scoped>

@@ -44,38 +44,20 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import {storeToRefs} from 'pinia'
 import TechErrorNotifications from '@/components/interaction-designer/flow-editors/import/TechErrorNotifications.vue'
 import FullImportMatcher from '@/components/interaction-designer/flow-editors/import/FullImportMatcher.vue'
-import {mapGetters, mapState} from 'vuex'
-import Lang from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
+import {useImportStore} from '@/store/flow/views/import'
 
-export default {
-  name: 'ErrorHandlerV2',
-  components: {
-    TechErrorNotifications,
-    FullImportMatcher,
-  },
-  mixins: [Lang],
-  computed: {
-    ...mapState('flow/import', [
-      'missingLanguages',
-      'missingProperties',
-      'missingGroups',
-    ]),
-    ...mapGetters('flow/import', [
-      'hasSomethingToImport',
-      'isSafeToImport',
-      'hasWarnings',
-      'containerImportValidationTrueErrors',
-      'containerImportValidationWarningErrors',
-      'containerImportValidationErrors',
-      'languagesMissing',
-      'propertiesMissing',
-      'groupsMissing',
-    ]),
-  },
-}
+const {
+  hasSomethingToImport,
+  isSafeToImport,
+  hasWarnings,
+  containerImportValidationTrueErrors,
+  containerImportValidationWarningErrors,
+} = storeToRefs(useImportStore())
 </script>
 
 <style scoped>

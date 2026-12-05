@@ -30,3 +30,4 @@ test.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+dist-app

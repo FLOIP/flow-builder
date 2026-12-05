@@ -5,60 +5,55 @@
       :show-semantic-label="false"
       :uses-default-contact-props-editor="usesDefaultContactPropsEditor"
       :uses-default-branching-editor="usesDefaultBranchingEditor"
-      @handleBranchingTypeChangedToUnified="handleBranchingTypeChangedToUnified({block})">
-      <slot
-        slot="description"
-        name="description" />
-      <slot
-        slot="resource-editors"
-        name="resource-editors">
-        <per-language-resource-editor :block="block" />
-      </slot>
-      <slot
-        slot="extras"
-        name="extras" />
-      <slot
-        slot="vendor-extras"
-        name="vendor-extras" />
-      <slot
-        slot="branching"
-        name="branching" />
-      <slot
-        slot="contact-props"
-        name="contact-props" />
-      <slot
-        slot="vendor"
-        name="vendor" />
+      @handle-branching-type-changed-to-unified="handleBranchingTypeChangedToUnified">
+      <template #description>
+        <slot name="description" />
+      </template>
+      <template #resource-editors>
+        <slot name="resource-editors">
+          <per-language-resource-editor :block="block" />
+        </slot>
+      </template>
+      <template #extras>
+        <slot name="extras" />
+      </template>
+      <template #vendor-extras>
+        <slot name="vendor-extras" />
+      </template>
+      <template #branching>
+        <slot name="branching" />
+      </template>
+      <template #contact-props>
+        <slot name="contact-props" />
+      </template>
+      <template #vendor>
+        <slot name="vendor" />
+      </template>
     </base-block>
   </div>
 </template>
 
 <script lang="ts">
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
-// import IPhotoResponseBlock from '@floip/flow-runner/src/model/block/IPhotoResponseBlock' // TODO: to be created in flow-runner
-import {IBlock, IFlow, IResource} from '@floip/flow-runner'
 import PhotoStore, {BLOCK_TYPE} from '@/store/flow/block-types/SmartDevices_PhotoResponseBlockStore'
-import Lang from '@/lib/filters/lang'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
-import {mixins} from 'vue-class-component'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-
-@Component({})
-export class SmartDevices_PhotoResponseBlock extends mixins(Lang) {
-  // @Prop()readonly block!: IPhotoResponseBlock
-  @Prop() readonly block!: IBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: true}) readonly usesDefaultContactPropsEditor!: boolean
-
-  @builderVuexNamespace.Getter isEditable !: boolean
-
-  @blockVuexNamespace.Action handleBranchingTypeChangedToUnified!: ({block}: {block: IBlock}) => void
-}
-
-export default SmartDevices_PhotoResponseBlock
 export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, PhotoStore)
+</script>
+
+<script setup lang="ts">
+import {IBlock} from '@floip/flow-runner'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
+
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: true,
+})
+
+function handleBranchingTypeChangedToUnified(): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'handleBranchingTypeChangedToUnified', {block: props.block})
+}
 </script>

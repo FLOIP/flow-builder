@@ -3,16 +3,16 @@
     class="label-editor"
     data-cy="label--editor">
     <section class="mb-3">
-      <label class="text-primary">{{ 'flow-builder.title' | trans }}</label>
+      <label class="text-primary">{{ trans('flow-builder.title') }}</label>
       <validation-message
         #input-control="{ isValid }"
-        :message-key="`block/${block.uuid}/label`">
+        :message-key="`block/${block!.uuid}/label`">
         <div class="d-flex">
           <text-editor
             v-model="blockLabel"
             class="w-100"
             :label="''"
-            :placeholder="'flow-builder.enter-title' | trans"
+            :placeholder="trans('flow-builder.enter-title')"
             :valid-state="isValid" />
           <span
             class="btn btn-outline-primary btn-xs align-self-center ml-2"
@@ -27,32 +27,26 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 
-@Component
-export class LabelEditor extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
+const emit = defineEmits<{gearClicked: []}>()
 
-  get blockLabel(): IBlock['label'] {
-    return this.block.label
-  }
+const flow = useFlowStore()
 
-  set blockLabel(value: IBlock['label']) {
-    this.block_setLabel({blockId: this.block.uuid, value})
-  }
+const blockLabel = computed({
+  get: (): IBlock['label'] => props.block!.label,
+  set(value: IBlock['label']) {
+    flow.block_setLabel({blockId: props.block!.uuid, value})
+  },
+})
 
-  emitGearClickedEvent(): void {
-    this.$emit('gearClicked')
-  }
-
-  @flowVuexNamespace.Action block_setLabel!: ({blockId, value}: { blockId: IBlock['uuid'], value: IBlock['label'] }) => void
+function emitGearClickedEvent(): void {
+  emit('gearClicked')
 }
-export default LabelEditor
 </script>

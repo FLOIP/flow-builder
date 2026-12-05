@@ -4,7 +4,7 @@
       <input
         v-model="rawQuery"
         type="text"
-        :placeholder="'flow-builder.search-audio-library' | trans"
+        :placeholder="trans('flow-builder.search-audio-library')"
         :disabled="isEntireLibraryModeEnabled"
         class="form-control"
         @focus="activate"
@@ -36,7 +36,7 @@
           </button>
 
           <i class="glyphicon glyphicon-info-sign" />
-          {{ 'flow-builder.showing-entire-audio-library'|trans }}&hellip;
+          {{ trans('flow-builder.showing-entire-audio-library') }}&hellip;
         </a>
         <div
           role="separator"
@@ -57,14 +57,14 @@
           class="disabled dropdown-item"
           href="#"
           @click.prevent="">
-          {{ 'flow-builder.no-audio-files-found-for-X' | trans }} "<em>{{ query }}</em>".
+          {{ trans('flow-builder.no-audio-files-found-for-X') }} "<em>{{ query }}</em>".
         </a>
         <a
           v-if="query && query.length < 3"
           class="disabled dropdown-item"
           href="#"
           @click.prevent="">
-          {{ 'flow-builder.enter-at-least-three-chars' | trans }}
+          {{ trans('flow-builder.enter-at-least-three-chars') }}
         </a>
 
         <template v-if="hasPrevious || hasNext">
@@ -79,7 +79,7 @@
               class="col-md-6"
               @click.prevent="decrementPage">
               <i class="glyphicon glyphicon-chevron-left" />
-              {{ 'flow-builder.previous' | trans }}
+              {{ trans('flow-builder.previous') }}
             </a>
 
             <a
@@ -87,7 +87,7 @@
               :class="{disabled: !hasNext}"
               class="col-md-6 text-right"
               @click.prevent="incrementPage">
-              {{ 'flow-builder.next' | trans }}
+              {{ trans('flow-builder.next') }}
               <i class="glyphicon glyphicon-chevron-right" />
             </a>
           </div>
@@ -100,113 +100,106 @@
         href="#"
         @click.prevent="">
         <i class="glyphicon glyphicon-warning-sign" />
-        {{ 'flow-builder.audio-lib-empty-for-this-org' | trans }}
+        {{ trans('flow-builder.audio-lib-empty-for-this-org') }}
       </a>
     </div>
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import Fuse from 'fuse.js'
 import {trim} from 'lodash'
-import VueFocus from 'vue-focus'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
+import {computed, ref} from 'vue'
+import {trans} from '@/lib/filters/lang'
 import {IAudioFileSelection} from '@/lib/types'
 import {IAudioFile} from '../interaction-designer/resource-editors'
 
-@Component({})
-export class AudioLibrarySearchField extends mixins(Lang, VueFocus.mixin) {
-  @Prop() readonly langId?: string
-  @Prop({required: true}) readonly audioFiles!: IAudioFile[]
+const props = withDefaults(defineProps<{
+  langId?: string,
+  audioFiles: IAudioFile[],
+}>(), {
+  langId: undefined,
+})
 
-  isActive = false
+const emit = defineEmits<{
+  select: [selection: IAudioFileSelection],
+}>()
 
-  // querying
-  rawQuery = ''
-  cache: Record<string, IAudioFile[]> = {}
-  isEntireLibraryModeEnabled = false
+const isActive = ref(false)
 
-  // pagination
-  offset = 0
-  limit = 10
+// querying
+const rawQuery = ref('')
+const cache: Record<string, IAudioFile[]> = {}
+const isEntireLibraryModeEnabled = ref(false)
 
-  get query(): string {
-    return trim(this.rawQuery)
+// pagination
+const offset = ref(0)
+const limit = 10
+
+const query = computed(() => trim(rawQuery.value))
+
+const isAudioLibraryEmpty = computed(() => isActive.value && props.audioFiles?.length === 0)
+
+const hasNext = computed(() => (search(query.value).length / (offset.value + 1)) > limit)
+
+const hasPrevious = computed(() => offset.value > 0)
+
+function search(query: string): IAudioFile[] {
+  if (isEntireLibraryModeEnabled.value) {
+    return props.audioFiles ?? []
   }
 
-  get isAudioLibraryEmpty(): boolean {
-    return this.isActive && this.audioFiles?.length === 0
+  if (query.length < 3) {
+    return []
   }
 
-  get hasNext(): boolean {
-    return (this.search(this.query).length / (this.offset + 1)) > this.limit
+  console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'searching', query)
+
+  if (query in cache) {
+    console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'cache hit', query)
+    return cache[query]
   }
 
-  get hasPrevious(): boolean {
-    return this.offset > 0
-  }
+  console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'cache miss', query)
 
-  search(query: string): IAudioFile[] {
-    if (this.isEntireLibraryModeEnabled) {
-      return this.audioFiles ?? []
-    }
+  const keys = ['uri', 'description']
+  cache[query] = new Fuse(props.audioFiles, {keys, fieldNormWeight: 1}).search(query).map(result => result.item)
+  return cache[query]
+}
 
-    if (query.length < 3) {
-      return []
-    }
-
-    console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'searching', query)
-
-    if (query in this.cache) {
-      console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'cache hit', query)
-      return this.cache[query]
-    }
-
-    console.debug('flow-builder.ResourceViewer.AudioLibrarySearchField', 'cache miss', query)
-
-    const keys = ['uri', 'description']
-    this.cache[query] = new Fuse(this.audioFiles, {keys, fieldNormWeight: 1}).search(query).map(result => result.item)
-    return this.cache[query]
-  }
-
-  // TODO: Push pagination into isolated component
-  incrementPage(): void {
-    if (this.hasNext) {
-      this.offset += 1
-    }
-  }
-
-  decrementPage(): void {
-    if (this.hasPrevious) {
-      (this.offset -= 1)
-    }
-  }
-
-  resetPagination(): void {
-    this.offset = 0
-  }
-
-  toggleAudioLibrary(): void {
-    this.isEntireLibraryModeEnabled = !this.isEntireLibraryModeEnabled
-    this.resetPagination()
-  }
-
-  select(audio: IAudioFile): void {
-    this.$emit('select', {value: audio, langId: this.langId} as IAudioFileSelection)
-  }
-
-  activate(): void {
-    this.isActive = true
-  }
-
-  deactivate(): void {
-    this.isActive = false
+// TODO: Push pagination into isolated component
+function incrementPage(): void {
+  if (hasNext.value) {
+    offset.value += 1
   }
 }
 
-export default AudioLibrarySearchField
+function decrementPage(): void {
+  if (hasPrevious.value) {
+    offset.value -= 1
+  }
+}
+
+function resetPagination(): void {
+  offset.value = 0
+}
+
+function toggleAudioLibrary(): void {
+  isEntireLibraryModeEnabled.value = !isEntireLibraryModeEnabled.value
+  resetPagination()
+}
+
+function select(audio: IAudioFile): void {
+  emit('select', {value: audio, langId: props.langId} as IAudioFileSelection)
+}
+
+function activate(): void {
+  isActive.value = true
+}
+
+function deactivate(): void {
+  isActive.value = false
+}
 </script>
 
 <style lang="scss" scoped>

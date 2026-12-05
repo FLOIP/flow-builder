@@ -27,7 +27,7 @@
                 :icon="iconsMap.get(mode)"
                 size="lg" />
               <h6 class="ml-3 align-self-center mb-0">
-                {{ `flow-builder.${mode.toLowerCase()}-content` | trans }}
+                {{ trans(`flow-builder.${mode.toLowerCase()}-content`) }}
               </h6>
             </header>
           </div>
@@ -50,87 +50,75 @@
           <per-mode-resource-editor-row
             :block="block"
             :mode="mode"
-            @change="$emit('change')" />
+            @change="emit('change')" />
         </div>
       </div>
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow, SupportedMode} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import FlowUploader from '@/lib/mixins/FlowUploader'
-import {Component, Prop, Watch} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed, ref, watch} from 'vue'
+import {IBlock, SupportedMode} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 import {orderModes} from '@/store/flow/flow'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  openResources?: string[],
+}>(), {
+  openResources: undefined,
+})
 
-@Component({})
-export class PerModeResourceEditor extends mixins(FlowUploader, Permissions, Routes, Lang) {
-  @Prop({required: true}) block!: IBlock
-  @Prop({}) openResources?: string[]
+const emit = defineEmits<{change: []}>()
 
-  @flowVuexNamespace.Getter activeFlow!: IFlow
+const flow = useFlowStore()
 
-  get modes(): SupportedMode[] {
-    return orderModes(this.activeFlow.supported_modes)
+const modes = computed((): SupportedMode[] => orderModes(flow.activeFlow!.supported_modes))
+
+const iconsMap = new Map<string, any>([
+  [SupportedMode.SMS, ['fac', 'message']],
+  [SupportedMode.TEXT, ['fac', 'text']],
+  [SupportedMode.USSD, ['fac', 'ussd']],
+  [SupportedMode.IVR, ['fac', 'audio']],
+  [SupportedMode.RICH_MESSAGING, ['far', 'comment-dots']],
+  [SupportedMode.OFFLINE, ['fas', 'mobile-alt']],
+])
+
+const expandedPanels = ref<Record<string, boolean>>({})
+const expandedPanelsOverridden = ref<Record<string, boolean>>({})
+
+const hasOpenPanelsOverridden = computed(() => props.openResources === undefined || props.openResources.length > 0)
+
+watch(() => props.openResources, (resources) => {
+  if (resources !== undefined) {
+    expandedPanelsOverridden.value = resources.reduce((map, key) => ({
+      ...map,
+      [key]: true,
+    }), {})
+  } else {
+    expandedPanelsOverridden.value = {}
   }
+})
 
-  iconsMap = new Map<string, object>([
-    [SupportedMode.SMS, ['fac', 'message']],
-    [SupportedMode.TEXT, ['fac', 'text']],
-    [SupportedMode.USSD, ['fac', 'ussd']],
-    [SupportedMode.IVR, ['fac', 'audio']],
-    [SupportedMode.RICH_MESSAGING, ['far', 'comment-dots']],
-    [SupportedMode.OFFLINE, ['fas', 'mobile-alt']],
-  ])
+const isPanelExpanded = computed((): Record<string, boolean> => (hasOpenPanelsOverridden.value
+  ? expandedPanelsOverridden.value
+  : expandedPanels.value))
 
-  expandedPanels: Record<string, boolean> = {}
-  expandedPanelsOverridden: Record<string, boolean> = {}
-
-  get hasOpenPanelsOverridden(): boolean {
-    return this.openResources === undefined || this.openResources.length > 0
-  }
-
-  @Watch('openResources')
-  overrideOpenResources(resources: string[]): void {
-    if (resources !== undefined) {
-      this.expandedPanelsOverridden = resources.reduce((map, key) => ({
-        ...map,
-        [key]: true,
-      }), {})
-    } else {
-      this.expandedPanelsOverridden = {}
+function updateIsPanelExpanded(id: string): void {
+  if (hasOpenPanelsOverridden.value) {
+    expandedPanelsOverridden.value = {
+      ...expandedPanelsOverridden.value,
+      [id]: !expandedPanelsOverridden.value[id],
     }
-  }
-
-  get isPanelExpanded(): Record<string, boolean> {
-    return this.hasOpenPanelsOverridden
-      ? this.expandedPanelsOverridden
-      : this.expandedPanels
-  }
-
-  updateIsPanelExpanded(id): void {
-    if (this.hasOpenPanelsOverridden) {
-      this.expandedPanelsOverridden = {
-        ...this.expandedPanelsOverridden,
-        [id]: !this.expandedPanelsOverridden[id],
-      }
-    } else {
-      this.expandedPanels = {
-        ...this.expandedPanels,
-        [id]: !this.expandedPanels[id],
-      }
+  } else {
+    expandedPanels.value = {
+      ...expandedPanels.value,
+      [id]: !expandedPanels.value[id],
     }
   }
 }
-
-export default PerModeResourceEditor
 </script>
 
 <style lang="scss" scoped>

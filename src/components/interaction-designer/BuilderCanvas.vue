@@ -8,20 +8,16 @@
       v-for="block in activeFlow.blocks"
       :key="block.uuid"
       :block="block"
-      :x="block.ui_metadata.canvas_coordinates.x"
-      :y="block.ui_metadata.canvas_coordinates.y" />
+      :x="block.ui_metadata!.canvas_coordinates!.x"
+      :y="block.ui_metadata!.canvas_coordinates!.y" />
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop, Vue, Watch} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed, ComponentPublicInstance, getCurrentInstance, watch} from 'vue'
 import {debounce, maxBy} from 'lodash'
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow} from '@floip/flow-runner'
-
-const flowVuexNamespace = namespace('flow')
-const validationVuexNamespace = namespace('validation')
-const builderVuexNamespace = namespace('builder')
+import {useFlowStore} from '@/store/flow'
+import {useBuilderStore} from '@/store/builder'
 
 const MARGIN_HEIGHT_CORRECTION_PX = -10
 
@@ -30,143 +26,125 @@ const MARGIN_WIDTH_CORRECTION_PX = 120
 
 const DEBOUNCE_SCROLL_TIMER_MS = 300
 
-@Component({})
-export class BuilderCanvas extends Vue {
-  @Prop({default: 0}) widthAdjustment!: number
+const props = withDefaults(defineProps<{widthAdjustment?: number}>(), {widthAdjustment: 0})
 
-  // ##### Canvas dynamic size watchers [
-  @Watch('canvasHeight')
-  onCanvasHeightChanged(newValue: number): void {
-    console.debug('canvas height changed to', newValue)
-    this.debounceVerticalScroll()
-  }
+const flow = useFlowStore()
+const builder = useBuilderStore()
+const instance = getCurrentInstance()
 
-  @Watch('canvasWidth')
-  onCanvasWidthChanged(newValue: number): void {
-    console.debug('canvas width changed to', newValue)
-    this.debounceHorizontalScroll()
-  }
+const activeFlow = computed(() => flow.activeFlow!)
 
-  // !important: do not change to arrow function
-
-  debounceVerticalScroll = debounce(function (this: any) {
-    window.scrollTo({
-      top: this.canvasHeight,
-    })
-  }, DEBOUNCE_SCROLL_TIMER_MS)
-
-  // !important: do not change to arrow function
-
-  debounceHorizontalScroll = debounce(function (this: any) {
-    window.scrollTo({
-      left: this.canvasWidth,
-    })
-  }, DEBOUNCE_SCROLL_TIMER_MS)
-
-  // ] ######## end canvas dynamic size watchers
-
-  get blockHeight(): number {
-    // it returns array as we loop blocks inside v-for
-    const blockElementRef = this.$refs[`block/${this.blockAtTheLowestPosition?.uuid}`] as Vue[]
-    if (!blockElementRef) {
-      console.debug(
-        'Interaction Designer',
-        'Unable to find DOM element corresponding to lowest block id: ',
-        `block/${this.blockAtTheLowestPosition?.uuid}`,
-      )
-      // for UI scroll purpose
-      const temporaryDummyHeight = 84
-      return temporaryDummyHeight
-    }
-    return (<HTMLElement>(<Vue>blockElementRef[0].$refs.draggable).$el).offsetHeight
-  }
-
-  get blockWidth(): number {
-    // it returns array as we loop blocks inside v-for
-    const blockElementRef = this.$refs[`block/${this.blockAtTheFurthestRightPosition?.uuid}`] as Vue[]
-
-    if (!blockElementRef) {
-      console.debug(
-        'Interaction Designer',
-        'Unable to find DOM element corresponding to furthest right block id: ',
-        `block/${this.blockAtTheFurthestRightPosition?.uuid}`,
-      )
-      // for UI scroll purpose
-      const temporaryDummyWidth = 110
-      return temporaryDummyWidth
-    }
-
-    return ((blockElementRef[0].$refs.draggable as Vue).$el as HTMLElement).offsetWidth
-  }
-
-  get blockAtTheLowestPosition(): any {
-    return maxBy(this.activeFlow.blocks, 'ui_metadata.canvas_coordinates.y')
-  }
-
-  get blockAtTheFurthestRightPosition(): any {
-    return maxBy(this.activeFlow.blocks, 'ui_metadata.canvas_coordinates.x')
-  }
-
-  get windowHeight(): number {
-    return window.screen.availHeight
-  }
-
-  get windowWidth(): number {
-    return window.screen.availWidth
-  }
-
-  get canvasHeight(): any {
-    if (this.activeFlow.blocks.length === 0) {
-      return this.windowHeight
-    }
-
-    if (!this.blockAtTheLowestPosition) {
-      console.debug('Interaction Designer', 'Unable to find block at the lowest position')
-      return this.windowHeight
-    }
-
-    const yPosition: number = this.blockAtTheLowestPosition.ui_metadata.canvas_coordinates.y
-    const scrollHeight = yPosition + MARGIN_HEIGHT_CORRECTION_PX
-
-    if (scrollHeight < this.windowHeight) {
-      return this.windowHeight
-    }
-
-    return scrollHeight
-  }
-
-  get canvasWidth(): number {
-    if (this.activeFlow.blocks.length === 0) {
-      return this.windowWidth - this.widthAdjustment
-    }
-
-    if (!this.blockAtTheFurthestRightPosition) {
-      console.debug('Interaction Designer', 'Unable to find block at the furthest right position')
-      return this.windowWidth - this.widthAdjustment
-    }
-
-    const xPosition: number = this.blockAtTheFurthestRightPosition.ui_metadata.canvas_coordinates.x
-    const scrollWidth = xPosition + this.blockWidth + MARGIN_WIDTH_CORRECTION_PX + this.visibleBlockEditorWidth
-
-    if (scrollWidth < this.windowWidth) {
-      return this.windowWidth - this.widthAdjustment
-    }
-
-    return scrollWidth - this.widthAdjustment
-  }
-
-  get visibleBlockEditorWidth(): number {
-    const blockEditorWidth = 365
-    return this.isBlockEditorOpen ? blockEditorWidth : 0
-  }
-
-  @flowVuexNamespace.State flows?: IFlow[]
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-
-  @builderVuexNamespace.State isBlockEditorOpen!: boolean
+// Refs named `block/<uuid>` (array, from v-for); each exposes the Block's `draggable` ref.
+function blockRefFor(uuid?: string): ComponentPublicInstance[] | undefined {
+  return instance?.proxy?.$refs[`block/${uuid}`] as ComponentPublicInstance[] | undefined
 }
 
-export default BuilderCanvas
+const blockAtTheLowestPosition = computed((): any => maxBy(activeFlow.value.blocks, 'ui_metadata.canvas_coordinates.y'))
+
+const blockAtTheFurthestRightPosition = computed((): any => maxBy(activeFlow.value.blocks, 'ui_metadata.canvas_coordinates.x'))
+
+const blockHeight = computed((): number => {
+  const blockElementRef = blockRefFor(blockAtTheLowestPosition.value?.uuid)
+  if (!blockElementRef) {
+    console.debug(
+      'Interaction Designer',
+      'Unable to find DOM element corresponding to lowest block id: ',
+      `block/${blockAtTheLowestPosition.value?.uuid}`,
+    )
+    // for UI scroll purpose
+    const temporaryDummyHeight = 84
+    return temporaryDummyHeight
+  }
+  return ((blockElementRef[0].$refs.draggable as ComponentPublicInstance).$el as HTMLElement).offsetHeight
+})
+
+const blockWidth = computed((): number => {
+  const blockElementRef = blockRefFor(blockAtTheFurthestRightPosition.value?.uuid)
+
+  if (!blockElementRef) {
+    console.debug(
+      'Interaction Designer',
+      'Unable to find DOM element corresponding to furthest right block id: ',
+      `block/${blockAtTheFurthestRightPosition.value?.uuid}`,
+    )
+    // for UI scroll purpose
+    const temporaryDummyWidth = 110
+    return temporaryDummyWidth
+  }
+
+  return ((blockElementRef[0].$refs.draggable as ComponentPublicInstance).$el as HTMLElement).offsetWidth
+})
+
+const windowHeight = computed((): number => window.screen.availHeight)
+
+const windowWidth = computed((): number => window.screen.availWidth)
+
+const visibleBlockEditorWidth = computed((): number => {
+  const blockEditorWidth = 365
+  return builder.isBlockEditorOpen ? blockEditorWidth : 0
+})
+
+const canvasHeight = computed((): number => {
+  if (activeFlow.value.blocks.length === 0) {
+    return windowHeight.value
+  }
+
+  if (!blockAtTheLowestPosition.value) {
+    console.debug('Interaction Designer', 'Unable to find block at the lowest position')
+    return windowHeight.value
+  }
+
+  const yPosition: number = blockAtTheLowestPosition.value.ui_metadata.canvas_coordinates.y
+  const scrollHeight = yPosition + MARGIN_HEIGHT_CORRECTION_PX
+
+  if (scrollHeight < windowHeight.value) {
+    return windowHeight.value
+  }
+
+  return scrollHeight
+})
+
+const canvasWidth = computed((): number => {
+  if (activeFlow.value.blocks.length === 0) {
+    return windowWidth.value - props.widthAdjustment
+  }
+
+  if (!blockAtTheFurthestRightPosition.value) {
+    console.debug('Interaction Designer', 'Unable to find block at the furthest right position')
+    return windowWidth.value - props.widthAdjustment
+  }
+
+  const xPosition: number = blockAtTheFurthestRightPosition.value.ui_metadata.canvas_coordinates.x
+  const scrollWidth = xPosition + blockWidth.value + MARGIN_WIDTH_CORRECTION_PX + visibleBlockEditorWidth.value
+
+  if (scrollWidth < windowWidth.value) {
+    return windowWidth.value - props.widthAdjustment
+  }
+
+  return scrollWidth - props.widthAdjustment
+})
+
+const debounceVerticalScroll = debounce(() => {
+  window.scrollTo({
+    top: canvasHeight.value,
+  })
+}, DEBOUNCE_SCROLL_TIMER_MS)
+
+const debounceHorizontalScroll = debounce(() => {
+  window.scrollTo({
+    left: canvasWidth.value,
+  })
+}, DEBOUNCE_SCROLL_TIMER_MS)
+
+watch(canvasHeight, (newValue) => {
+  console.debug('canvas height changed to', newValue)
+  debounceVerticalScroll()
+})
+
+watch(canvasWidth, (newValue) => {
+  console.debug('canvas width changed to', newValue)
+  debounceHorizontalScroll()
+})
 </script>
 
 <style scoped lang="scss">
