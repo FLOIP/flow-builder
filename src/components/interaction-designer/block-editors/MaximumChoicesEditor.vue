@@ -1,7 +1,7 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/maximum_choices`">
+    :message-key="`block/${block!.uuid}/config/maximum_choices`">
     <div class="maximum-choices-editor">
       <numeric-editor
         v-model.number="maxChoices"

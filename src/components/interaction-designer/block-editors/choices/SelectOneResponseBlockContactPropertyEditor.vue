@@ -74,6 +74,7 @@ import {find} from 'lodash'
 import {ISelectOneResponseBlock} from '@floip/flow-runner'
 import {trans} from '@/lib/filters/lang'
 import {useFlowStore} from '@/store/flow'
+import type {ConfigFieldType} from '@/store/flow/utils/vuexBlockAndFlowHelpers'
 import {useTreesStore} from '@/store/trees/trees'
 import {choicesToExpression} from './expressionTransformers'
 
@@ -127,7 +128,7 @@ function setChoiceValue(choiceValue: unknown, choicePrompt: string): void {
   flow.block_updateVendorMetadataByPath({
     blockId: props.block.uuid,
     path: `floip.ui_metadata.set_contact_property.property_value_mapping.${choicePrompt}`,
-    value: choiceValue,
+    value: choiceValue as ConfigFieldType,
   })
 
   flow.block_updateConfigByPath({

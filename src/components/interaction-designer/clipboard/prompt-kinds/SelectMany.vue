@@ -15,7 +15,7 @@
         :key="index"
         class="form-check">
         <input
-          :id="index"
+          :id="String(index)"
           v-model="selectedChoices"
           type="checkbox"
           name="select-many"
@@ -26,7 +26,7 @@
           @change="checkIsValid(selectedChoices)">
         <label
           class="form-check-label"
-          :for="index">{{ option.value }}</label>
+          :for="String(index)">{{ option.value }}</label>
       </div>
       <div
         v-if="errorMsg"

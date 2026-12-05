@@ -1,7 +1,7 @@
 <template>
   <validation-message
     #input-control="{isValid}"
-    :message-key="`block/${block.uuid}/tags`">
+    :message-key="`block/${block!.uuid}/tags`">
     <div
       class="tag-selector"
       data-cy="tag--selector">

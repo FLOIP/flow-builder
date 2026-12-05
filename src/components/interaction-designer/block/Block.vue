@@ -47,7 +47,7 @@
           :is-block-selected="isBlockSelected"
           :is-editor-visible="shouldShowBlockEditorForCurrentBlock"
           :is-waiting-for-connection="isWaitingForConnection"
-          @after-block-duplicate="(payload) => emit('after-block-duplicate', payload)" />
+          @after-block-duplicate="(payload: {duplicateBlockUuid: string}) => emit('after-block-duplicate', payload)" />
 
         <block-title :block="block" />
 

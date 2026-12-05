@@ -28,12 +28,12 @@
                 <h4
                   v-if="!cursorChangeInProgress"
                   class="card-title font-weight-regular pl-0 text-color-title">
-                  {{ blockData.prompt.block.label }}
+                  {{ blockData.prompt.block!.label }}
                 </h4>
               </template>
               <template #content>
                 <p class="card-text">
-                  {{ content(blockData.prompt.config.prompt) }}
+                  {{ content(blockData.prompt.config.prompt!) }}
                 </p>
               </template>
             </component>

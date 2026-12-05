@@ -15,7 +15,7 @@
           :disabled-auto-complete="disabledAutoComplete"
           :cypress-data-attribute="`resource--${mode}`.toLowerCase()"
           class="mb-0"
-          @commitExpressionChange="commitExpressionChange" />
+          @commitExpressionChange="(value) => commitExpressionChange(value as string)" />
         <div
           v-if="isSms || isUssd"
           class="content-length-info"
@@ -36,6 +36,7 @@ import {SupportedMode} from '@floip/flow-runner/src/flow-spec/SupportedMode'
 import ExpressionInput from '@/components/common/ExpressionInput.vue'
 import {trans} from '@/lib/filters/lang'
 import {useFlowStore} from '@/store/flow'
+import type {IResourceDefinitionVariantOverModesFilterAsKey} from '@/store/flow/utils/resourceHelpers'
 
 type SplitSmsResult = {
   characterSet: 'GSM' | 'Unicode',
@@ -125,7 +126,7 @@ function commitExpressionChange(value: string): void {
   emit('beforeResourceVariantChanged', {variant: resourceVariant, resourceId, value})
   flow.resource_setOrCreateValueModeSpecific({
     resourceId,
-    filter,
+    filter: filter as IResourceDefinitionVariantOverModesFilterAsKey,
     value,
   })
   emit('afterResourceVariantChanged', {variant: resourceVariant, resourceId, value})

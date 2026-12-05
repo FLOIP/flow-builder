@@ -24,7 +24,7 @@
       <h6 class="mt-2">
         {{ trans('flow-builder.test-expression') }}
       </h6>
-      <validation-message :message-key="`block/${block.uuid}/exits/${index}/test`">
+      <validation-message :message-key="`block/${block!.uuid}/exits/${index}/test`">
         <template #input-control>
           <expression-input
             ref="testExpressionInput"

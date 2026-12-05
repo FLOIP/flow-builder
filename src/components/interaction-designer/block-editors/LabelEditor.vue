@@ -6,7 +6,7 @@
       <label class="text-primary">{{ trans('flow-builder.title') }}</label>
       <validation-message
         #input-control="{ isValid }"
-        :message-key="`block/${block.uuid}/label`">
+        :message-key="`block/${block!.uuid}/label`">
         <div class="d-flex">
           <text-editor
             v-model="blockLabel"

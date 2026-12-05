@@ -120,7 +120,8 @@ const audio = useAudioStore()
 const recorders = computed(() => audio.recording.recorders)
 
 const description = ref<string | null>(null)
-const draft = ref<Recorder>(null)
+// reset() below fills it before the first render.
+const draft = ref<NonNullable<Recorder>>({name: null, phone: null, isNew: true})
 const selectedRecorder = ref<Recorder>(null)
 
 function reset(): void {

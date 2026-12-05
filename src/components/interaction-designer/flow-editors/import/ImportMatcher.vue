@@ -101,7 +101,7 @@ function handleMatch(missingMatch: {[key: string]: string}): void {
 }
 
 async function onLanguageAddition(): Promise<void> {
-  await importStore.tryToFixLanguages(importStore.flowContainer)
+  await importStore.tryToFixLanguages(importStore.flowContainer!)
 }
 </script>
 

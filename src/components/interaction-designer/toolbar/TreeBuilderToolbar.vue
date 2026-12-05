@@ -28,7 +28,7 @@
               <router-link
                 v-if="hasToolbarHomeButton"
                 v-tooltip.hover="trans('flow-builder.home')"
-                :to="route('flows.home')"
+                :to="route('flows.home')!"
                 class="mr-2">
                 <font-awesome-icon
                   :icon="['fac', 'home']"
@@ -36,7 +36,7 @@
               </router-link>
               <router-link
                 v-if="hasToolbarNewFlowButton"
-                :to="route('flows.newFlow')"
+                :to="route('flows.newFlow')!"
                 class="btn btn-primary btn-sm mr-2">
                 {{ trans('flow-builder.new-flow') }}
               </router-link>
@@ -208,7 +208,7 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
                 <span class="nav-link-text">{{ trans('flow-builder.content') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
@@ -243,7 +243,7 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
                 <span class="nav-link-text">{{ trans('flow-builder.contact') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
@@ -293,7 +293,7 @@
                   role="button"
                   aria-haspopup="true"
                   aria-expanded="false"
-                  @mouseover="openDropdownMenu($event.target)">
+                  @mouseover="openDropdownMenu($event.target as HTMLElement)">
                   <span class="nav-link-text">{{ trans('flow-builder.branching') }}</span>
                 </a>
                 <div class="dropdown-menu mt-0">
@@ -329,7 +329,7 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
                 <span class="nav-link-text">{{ trans('flow-builder.advanced') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
@@ -363,7 +363,7 @@
       <selection-banner
         v-if="isEditable"
         @updated="handleHeightChangeFromDOM"
-        @after-multiple-block-duplicate="(payload) => emit('after-multiple-block-duplicate', payload)" />
+        @after-multiple-block-duplicate="(payload: {duplicateBlockUuids: string[]}) => emit('after-multiple-block-duplicate', payload)" />
       <error-notifications @updated="handleHeightChangeFromDOM" />
       <block-editor v-if="isBlockEditorOpen" />
     </div>

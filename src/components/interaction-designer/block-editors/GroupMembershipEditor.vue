@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <ValidationMessage :message-key="`block/${block.uuid}/config/groups`">
+      <ValidationMessage :message-key="`block/${block!.uuid}/config/groups`">
         <template #input-control="{isValid}">
           <vue-multiselect
             v-if="isGroupListVisible"

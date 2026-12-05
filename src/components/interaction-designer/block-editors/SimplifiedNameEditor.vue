@@ -2,7 +2,7 @@
   <div
     class="simplified-name-editor"
     data-cy="simplified-name--editor">
-    <validation-message :message-key="`block/${block.uuid}/name`">
+    <validation-message :message-key="`block/${block!.uuid}/name`">
       <template #input-control="{ isValid }">
         <div v-if="editBlockName || isValid === false">
           <text-editor

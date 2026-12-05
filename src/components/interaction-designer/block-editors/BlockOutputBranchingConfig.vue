@@ -55,7 +55,7 @@
     </div>
 
     <block-output-branching-explanations
-      :block-type="block.type"
+      :block-type="block!.type"
       :branching-type="selectedBranchingType" />
 
     <advanced-exits-builder

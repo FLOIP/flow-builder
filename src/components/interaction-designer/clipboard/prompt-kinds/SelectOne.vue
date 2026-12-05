@@ -15,7 +15,7 @@
         :key="index"
         class="form-check">
         <input
-          :id="index"
+          :id="String(index)"
           v-model="selectedItem"
           type="radio"
           name="select-one"
@@ -26,7 +26,7 @@
           @change="checkIsValid(selectedItem)">
         <label
           class="form-check-label"
-          :for="index">{{ option.value }}</label>
+          :for="String(index)">{{ option.value }}</label>
       </div>
       <div
         v-if="errorMsg"

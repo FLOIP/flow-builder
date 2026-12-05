@@ -16,6 +16,7 @@ import {
   findResourceVariantOverModesWith,
   findResourceWith,
   IResourceDefinitionVariantOverModesFilter,
+  IResourceDefinitionVariantOverModesFilterAsKey,
 } from '@/store/flow/utils/resourceHelpers'
 
 export const getters = {
@@ -156,7 +157,7 @@ export const actions = {
 
   resource_setOrCreateValueModeSpecific(
     this: FlowStoreContext,
-    {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModes, value: string },
+    {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModesFilterAsKey, value: string },
   ) {
     try {
       // @note - `find()` raises when absent; this verifies its presence
@@ -173,7 +174,7 @@ export const actions = {
 
   resource_setValueModeSpecific(
     this: FlowStoreContext,
-    {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModes, value: string },
+    {resourceId, filter, value}: {resourceId: IResource['uuid'], filter: IResourceDefinitionVariantOverModesFilterAsKey, value: string },
   ) {
     // find resource variant over modes
     const mode = first(filter.modes)

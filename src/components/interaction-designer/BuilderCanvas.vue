@@ -8,8 +8,8 @@
       v-for="block in activeFlow.blocks"
       :key="block.uuid"
       :block="block"
-      :x="block.ui_metadata.canvas_coordinates.x"
-      :y="block.ui_metadata.canvas_coordinates.y" />
+      :x="block.ui_metadata!.canvas_coordinates!.x"
+      :y="block.ui_metadata!.canvas_coordinates!.y" />
   </div>
 </template>
 

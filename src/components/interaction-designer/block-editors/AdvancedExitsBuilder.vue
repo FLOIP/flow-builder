@@ -3,7 +3,7 @@
     <h6>{{ trans('flow-builder.hint-to-set-advance-exit') }}</h6>
 
     <template
-      v-for="(exit, i) in block.exits"
+      v-for="(exit, i) in block!.exits"
       :key="exit.uuid">
       <div>
         <hr v-if="i > 0">

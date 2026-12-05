@@ -1,7 +1,7 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/minimum_choices`">
+    :message-key="`block/${block!.uuid}/config/minimum_choices`">
     <div class="minimum-choices-editor">
       <numeric-editor
         v-model.number="minChoices"

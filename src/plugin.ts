@@ -20,10 +20,12 @@ import NewFlow from '@/views/NewFlow.vue'
 import ImportFlow from '@/views/ImportFlow.vue'
 import Home from '@/views/Home.vue'
 
+// The index files also export constants (`colorStates`, `BLOCK_RESET_CONNECTIONS`, enums); compiled SFCs carry `setup` or `render`.
 const isComponent = (value: unknown): value is Component => typeof value === 'object' && value !== null
+  && ('setup' in value || 'render' in value)
 
 /** Every component flow-builder registers globally, by the name its templates use. */
-export const components: Record<string, Component> = Object.fromEntries(Object.entries({
+export const components: Record<string, Component> = Object.fromEntries(Object.entries<unknown>({
   ...commonComponents,
   ...interactionDesignerComponents,
   ...blockEditorsComponents,
@@ -39,7 +41,7 @@ export const components: Record<string, Component> = Object.fromEntries(Object.e
   NewFlow,
   ImportFlow,
   Home,
-}).filter((entry): entry is [string, Component] => isComponent(entry[1])))
+}).filter((entry): entry is [string, Component] => isComponent(entry[1]))) as Record<string, Component>
 
 export interface FlowBuilderOptions {
   /** Replacements for built-in components, by registered name (e.g. `{Block: MyBlock}`). Templates resolve these globally. */

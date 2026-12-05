@@ -13,7 +13,7 @@
                       <div class="cover-container d-flex w-100 h-100 mx-auto flex-column">
                         <main class="px-3">
                           <router-link
-                            :to="route('flows.newFlow')"
+                            :to="route('flows.newFlow')!"
                             :title="trans('flow-builder.create-flow')"
                             class="btn btn-primary mr-2"
                             data-cy="create-flow--btn">
@@ -21,7 +21,7 @@
                           </router-link>
                           <div class="mt-4">
                             <router-link
-                              :to="route('flows.importFlow')"
+                              :to="route('flows.importFlow')!"
                               :title="trans('flow-builder.import-flow')"
                               class="mt-3 mr-2 active">
                               {{ trans('flow-builder.import-flow') }}
@@ -44,7 +44,7 @@
                               v-for="flow in flowStore.flows"
                               :key="flow.uuid">
                               <router-link
-                                :to="route('flows.editFlow', {flowId: flow.uuid, component: 'builder', mode: 'edit'})"
+                                :to="route('flows.editFlow', {flowId: flow.uuid, component: 'builder', mode: 'edit'})!"
                                 :title="trans('flow-builder.flow-details')"
                                 class="mt-3 btn btn-outline-secondary mr-2 active">
                                 {{ flow.label || flow.uuid }}

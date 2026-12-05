@@ -19,13 +19,13 @@
               :is-on-small-container="false" />
             <div class="float-right">
               <router-link
-                :to="route('flows.cancelCreate')"
+                :to="route('flows.cancelCreate')!"
                 class="btn btn-outline-secondary mr-2">
                 {{ trans('flow-builder.cancel') }}
               </router-link>
 
               <a
-                :href="route('flows.editFlow', {flowId: flow.activeFlow.uuid, component: 'builder', mode: 'edit'})"
+                :href="route('flows.editFlow', {flowId: flow.activeFlow.uuid, component: 'builder', mode: 'edit'}) ?? undefined"
                 class="btn btn-primary"
                 data-cy="create--btn"
                 @click.prevent="handlePersistFlow(route('flows.editFlow', {flowId: flow.activeFlow.uuid, component: 'builder', mode: 'edit'}))">

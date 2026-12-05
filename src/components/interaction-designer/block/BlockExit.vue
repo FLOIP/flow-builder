@@ -49,7 +49,7 @@
               :color="connectionColorAtSourceDragged"
               :repaint-cache-key-generator="generateConnectionLayoutKeyFor"
               :source="block"
-              :target="blocksById[exit.destination_block]"
+              :target="blocksById[exit.destination_block!]"
               :exit="exit"
               :position="livePosition" />
           </template>
@@ -93,7 +93,6 @@ import {IBlock, IBlockExit} from '@floip/flow-runner'
 import {
   generateConnectionLayoutKeyFor,
   OperationKind,
-  SupportedOperation,
   useBuilderStore,
 } from '@/store/builder'
 import {BLOCK_RESET_CONNECTIONS} from '@/components/interaction-designer/block/Block.vue'
@@ -129,7 +128,7 @@ const componentKey = ref(0)
 
 const isEditable = computed<boolean>(() => builder.isEditable)
 
-const operations = computed<Record<OperationKind, SupportedOperation>>(() => builder.operations)
+const operations = computed(() => builder.operations)
 
 const isConnectionCreateActive = computed(() =>
   operations.value[OperationKind.CONNECTION_CREATE].data !== null)
@@ -197,8 +196,8 @@ function handleDraggableDestroyedFor(): void {
 }
 
 function adjustDraggablePosition(draggable: Draggable): void {
-  const dx = cursorPosition.value.x - draggable.left - ICON_SIZE
-  const dy = cursorPosition.value.y - draggable.top - ICON_SIZE
+  const dx = cursorPosition.value!.x - draggable.left - ICON_SIZE
+  const dy = cursorPosition.value!.y - draggable.top - ICON_SIZE
 
   draggable.left += dx
   draggable.top += dy

@@ -74,13 +74,13 @@
             <error-handler-v2 />
             <div class="float-right mt-3">
               <router-link
-                :to="route('flows.cancelImport')"
+                :to="route('flows.cancelImport')!"
                 class="btn btn-outline-secondary mr-2">
                 {{ trans('flow-builder.cancel') }}
               </router-link>
 
               <a
-                :href="route('flows.editFlow', {flowId: flowUUID, component: 'builder', mode: 'edit'})"
+                :href="route('flows.editFlow', {flowId: flowUUID, component: 'builder', mode: 'edit'}) ?? undefined"
                 class="btn btn-primary"
                 :class="{'disabled': disableContinue}"
                 @click.prevent="handleImportFlow(route('flows.editFlow', {flowId: flowUUID, component: 'builder', mode: 'edit'}))">

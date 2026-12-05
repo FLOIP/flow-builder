@@ -1,7 +1,7 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/validation_minimum`">
+    :message-key="`block/${block!.uuid}/config/validation_minimum`">
     <div
       class="minimum-numeric-editor"
       data-cy="minimum-numeric--editor">

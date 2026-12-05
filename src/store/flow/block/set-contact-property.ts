@@ -121,7 +121,7 @@ export const actions = {
      */
     block_setContactPropertyKeyOnIndex(
       this: FlowStoreContext,
-      {blockId, index, propertyKey}: { blockId: string, index: number, propertyKey?: string },
+      {blockId, index, propertyKey}: { blockId: string, index: number, propertyKey?: string | null },
     ) {
       this.block_makeSureSetContactPropertyExistsAsArray({blockId})
       this.block_updateConfigByPath({

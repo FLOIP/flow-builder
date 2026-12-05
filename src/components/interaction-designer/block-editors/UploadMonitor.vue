@@ -3,7 +3,7 @@
     <div
       v-if="hasProgress"
       class="upload-monitor-progress">
-      <h6>{{ trans('flow-builder.uploading') }}&hellip; {{ upload.file.name }}</h6>
+      <h6>{{ trans('flow-builder.uploading') }}&hellip; {{ upload!.file.name }}</h6>
 
       <div class="progress">
         <FbProgress
@@ -19,8 +19,8 @@
       class="text-danger small">
       {{ trans('flow-builder.error-uploading-file-try-again') }}
       <span
-        v-if="upload.message"
-        class="details">({{ upload.message }})</span>
+        v-if="upload!.message"
+        class="details">({{ upload!.message }})</span>
     </p>
 
     <slot v-if="!hasProgress" />

@@ -6,7 +6,7 @@ import MessageBlock from '@/components/interaction-designer/block-types/MobilePr
 
 const stub = (name: string) => defineComponent({name, render: () => h('div', {class: `stub-${name}`})})
 
-const block = {uuid: 'b1', type: 'MobilePrimitives.Message', config: {}, exits: []}
+const block = {uuid: 'b1', name: 'b1', type: 'MobilePrimitives.Message', config: {prompt: 'r1'}, exits: []}
 
 const childStubs = Object.fromEntries([
   'LabelEditor', 'SemanticLabelEditor', 'NameEditor', 'BlockOutputBranchingConfig', 'Categorization',

@@ -1,7 +1,7 @@
 <template>
   <validation-message
     #input-control="{ isValid }"
-    :message-key="`block/${block.uuid}/config/validation_maximum`">
+    :message-key="`block/${block!.uuid}/config/validation_maximum`">
     <div
       class="maximum-numeric-editor"
       data-cy="maximum-numeric--editor">

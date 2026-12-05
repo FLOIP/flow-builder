@@ -14,7 +14,7 @@
       </header>
 
       <resource-editor-cell
-        v-for="contentType in discoverContentTypesFor(mode)"
+        v-for="contentType in discoverContentTypesFor(mode as SupportedMode)"
         :key="contentType"
         :block="block"
         :content-type="contentType"
@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {IBlock, ILanguage, IResource} from '@floip/flow-runner'
+import type {SupportedMode} from '@floip/flow-runner/src/flow-spec/SupportedMode'
 import {trans} from '@/lib/filters/lang'
 import {discoverContentTypesFor} from '@/store/flow/utils/resourceHelpers'
 import {orderLanguages} from '@/store/flow/flow'
