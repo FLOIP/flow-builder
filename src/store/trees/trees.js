@@ -418,15 +418,16 @@ const legacyModule = {
         return false
       }
     },
-    initializeTreeModel() {
+    async initializeTreeModel() {
       const {dispatch, state: {ui: {isTreeImport}}} = legacyContext(this, {namespaced: false})
-      require('./10-trees-model')
+      // Loaded on demand, as `require` did: both files attach themselves to globals when evaluated.
+      await import('./10-trees-model')
       // todo: this is also included via `../public/dist/js/legacy/trees` on tree-builder
       //       but we don't include that beast in storybook b/c of global dependency hierarchy
       //       global lodash is the only dependency, and they magically attach themselves onto
       //       root self regardless of whether or not it's being managed by module loader.
       //       Odd behaviour, but works out in this case.
-      require('./12-trees-helpers')
+      await import('./12-trees-helpers')
 
       isTreeImport
         ? dispatch('initializeTreeModelFromImport')

@@ -1,9 +1,9 @@
 <template>
   <div class="modes-editor form-group">
-    <label class="text-primary">{{ 'flow-builder.modes' | trans }}</label>
+    <label class="text-primary">{{ trans('flow-builder.modes') }}</label>
     <vue-multiselect
       v-model="selectedModes"
-      :placeholder="'flow-builder.select-modes' | trans"
+      :placeholder="trans('flow-builder.select-modes')"
       :options="allModes"
       :multiple="true"
       :show-labels="false"
@@ -11,40 +11,28 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import VueMultiselect from 'vue-multiselect'
-import {Component, Prop} from 'vue-property-decorator'
 import {IFlow, SupportedMode} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
-import {namespace, State} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 import {orderModes} from '@/store/flow/flow'
+import {useTreesStore} from '@/store/trees/trees'
 
-const flowNamespace = namespace('flow')
+const props = defineProps<{
+  flow: IFlow,
+}>()
 
-@Component({
-  components: {
-    VueMultiselect,
+const flowStore = useFlowStore()
+const trees = useTreesStore()
+
+const allModes = computed((): SupportedMode[] => orderModes(trees.ui.supportedModes ?? []))
+
+const selectedModes = computed({
+  get: (): SupportedMode[] => orderModes(props.flow.supported_modes ?? []),
+  set: (newModes: SupportedMode[]) => {
+    flowStore.flow_updateModes({flowId: props.flow.uuid, newModes})
   },
 })
-export class ModesEditor extends mixins(Lang) {
-  @Prop() readonly flow!: IFlow
-
-  get allModes(): SupportedMode[] {
-    return orderModes(this.availableModes ?? [])
-  }
-
-  get selectedModes(): SupportedMode[] {
-    return orderModes(this.flow.supported_modes ?? [])
-  }
-
-  set selectedModes(newModes: SupportedMode[]) {
-    this.flow_updateModes({flowId: this.flow.uuid, newModes})
-  }
-
-  @State(state => state.trees.ui.supportedModes) availableModes: SupportedMode[]
-  @flowNamespace.Action flow_updateModes!: (args: {flowId: string, newModes: SupportedMode[]}) => void
-}
-
-export default ModesEditor
 </script>

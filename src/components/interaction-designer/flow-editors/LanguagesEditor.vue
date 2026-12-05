@@ -1,11 +1,11 @@
 <template>
   <div class="languages-editor form-group">
-    <label class="text-primary">{{ 'flow-builder.languages' | trans }}</label>
+    <label class="text-primary">{{ trans('flow-builder.languages') }}</label>
     <vue-multiselect
       v-model="selectedLanguages"
       track-by="id"
       label="label"
-      :placeholder="'flow-builder.select-languages' | trans"
+      :placeholder="trans('flow-builder.select-languages')"
       :options="allLanguages"
       :multiple="true"
       :show-labels="false"
@@ -13,41 +13,29 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import VueMultiselect from 'vue-multiselect'
-import {Component, Prop} from 'vue-property-decorator'
 import {IFlow} from '@floip/flow-runner'
 import {ILanguage} from '@floip/flow-runner/dist/flow-spec/ILanguage'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
-import {namespace, State} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 import {orderLanguages} from '@/store/flow/flow'
+import {useTreesStore} from '@/store/trees/trees'
 
-const flowNamespace = namespace('flow')
+const props = defineProps<{
+  flow: IFlow,
+}>()
 
-@Component({
-  components: {
-    VueMultiselect,
+const flowStore = useFlowStore()
+const trees = useTreesStore()
+
+const allLanguages = computed((): ILanguage[] => orderLanguages(trees.ui.languages ?? []))
+
+const selectedLanguages = computed({
+  get: (): ILanguage[] => orderLanguages(props.flow.languages ?? []),
+  set: (newLanguages: ILanguage[]) => {
+    flowStore.flow_updateLanguages({flowId: props.flow.uuid, newLanguages})
   },
 })
-export class LanguagesEditor extends mixins(Lang) {
-  @Prop() readonly flow!: IFlow
-
-  get allLanguages(): ILanguage[] {
-    return orderLanguages(this.availableLanguages ?? [])
-  }
-
-  get selectedLanguages(): ILanguage[] {
-    return orderLanguages(this.flow.languages ?? [])
-  }
-
-  set selectedLanguages(newLanguages: ILanguage[]) {
-    this.flow_updateLanguages({flowId: this.flow.uuid, newLanguages})
-  }
-
-  @State(state => state.trees.ui.languages) availableLanguages: ILanguage[]
-  @flowNamespace.Action flow_updateLanguages: ({flowId, newLanguages}: {flowId: string, newLanguages: ILanguage[]}) => void
-}
-
-export default LanguagesEditor
 </script>

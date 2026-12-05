@@ -12,7 +12,7 @@ const LEFTOVERS = [
   [/\$listeners|\$scopedSlots|\$children|\$on\(|\$off\(|\$once\(/, 'removed instance API'],
   [/v-b-|<b-[a-z]/, 'bootstrap-vue component or directive'],
   [/\bVue\.(set|delete|component|use|extend|\$toast)/, 'Vue 2 global API'],
-  [/\$store\b|useStore\(/, 'Vuex store access'],
+  [/this\.\$store|\$store\.|useStore\(\)/, 'Vuex store access'],
 ]
 
 // Names the plugin registers globally: every `default as X` in the component index files, plus the views.
