@@ -24,12 +24,12 @@
       }"
       :start-x="x"
       :start-y="y"
-      :is-editable="isEditable"
+      :is-editable="builder.isEditable"
       @dragged="onMoved"
       @dragEnded="handleDraggableEndedForBlock"
       @destroyed="handleDraggableDestroyedForBlock"
-      @mouseenter.native="isConnectionCreateActive && activateBlockAsDropZone()"
-      @mouseleave.native="isConnectionCreateActive && deactivateBlockAsDropZone()">
+      @mouseenter="isConnectionCreateActive && activateBlockAsDropZone()"
+      @mouseleave="isConnectionCreateActive && deactivateBlockAsDropZone()">
       <header
         :id="`block/${block.uuid}/handle`"
         :data-cy="`block-handle--${block.uuid}`"
@@ -47,7 +47,7 @@
           :is-block-selected="isBlockSelected"
           :is-editor-visible="shouldShowBlockEditorForCurrentBlock"
           :is-waiting-for-connection="isWaitingForConnection"
-          @after-block-duplicate="(...args) => $emit('after-block-duplicate', ...args)" />
+          @after-block-duplicate="(payload) => emit('after-block-duplicate', payload)" />
 
         <block-title :block="block" />
 
@@ -55,7 +55,7 @@
           class="block-label"
           :style="{ maxWidth: `${labelContainerMaxWidth}px` }"
           :class="{'empty': !block.label}">
-          {{ block.label || trans('flow-builder.untitled-block') }}
+          {{ block.label ? block.label : trans('flow-builder.untitled-block') }}
         </h3>
 
         <slot name="after-label" />
@@ -64,7 +64,7 @@
       <footer
         :id="`block/${block.uuid}/exits`"
         :ref="`block/${block.uuid}/exits`"
-        :class="{'pointer-events-none': !isEditable}"
+        :class="{'pointer-events-none': !builder.isEditable}"
         class="block-exits d-flex mt-1">
         <block-exit
           v-for="exit in block.exits"
@@ -81,292 +81,228 @@
 </template>
 
 <script lang="ts">
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types,@typescript-eslint/strict-boolean-expressions */
-import Vue from 'vue'
+export const BLOCK_RESET_CONNECTIONS = 'BLOCK_RESET_CONNECTIONS'
+</script>
+
+<script setup lang="ts">
+/* eslint-disable @typescript-eslint/strict-boolean-expressions */
+import {computed, nextTick, onMounted, onUpdated, ref, useTemplateRef, watch} from 'vue'
+import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
 import {filter, forEach, includes, isNumber} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop, Watch} from 'vue-property-decorator'
-import {namespace, State} from 'vuex-class'
-import {IBlock, IBlockExit, IFlow} from '@floip/flow-runner'
-import {
-  IConnectionContext,
-  IPosition,
-  OperationKind,
-  SupportedOperation,
-} from '@/store/builder'
-import Lang from '@/lib/filters/lang'
-import {BlockClassNames} from '@/lib/types'
-
-const flowNamespace = namespace('flow')
-const builderNamespace = namespace('builder')
-
-type BlockAction = ({block}: { block: IBlock }) => void
-type BlockPositionAction = ({block, position}: { block: IBlock, position: IPosition }) => void
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Draggable = any
+import {IBlock} from '@floip/flow-runner'
+import {OperationKind, useBuilderStore} from '@/store/builder'
+import {useFlowStore} from '@/store/flow'
+import {useTreesStore} from '@/store/trees/trees'
+import {trans} from '@/lib/filters/lang'
 
 const LABEL_CONTAINER_MAX_WIDTH = 650
-export const BLOCK_RESET_CONNECTIONS = 'BLOCK_RESET_CONNECTIONS'
 
-@Component({})
-export class Block extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly block!: IBlock
-  @Prop({type: Number, required: true}) readonly x!: number
-  @Prop({type: Number, required: true}) readonly y!: number
+const props = defineProps<{
+  block: IBlock,
+  x: number,
+  y: number,
+}>()
 
-  labelContainerMaxWidth = LABEL_CONTAINER_MAX_WIDTH
-  blockWidth = 0
-  isConnectionSource = false
+const emit = defineEmits<{
+  'after-block-duplicate': [payload: {duplicateBlockUuid: IBlock['uuid']}],
+  'before-minimize': [],
+  'before-expand': [],
+}>()
 
-  created(): void {
-    this.initDraggableForExitsByUuid()
+const flow = useFlowStore()
+const builder = useBuilderStore()
+const trees = useTreesStore()
+const router = useRouter()
+const draggableRef = useTemplateRef<{$el: HTMLElement}>('draggable')
+
+const labelContainerMaxWidth = ref(LABEL_CONTAINER_MAX_WIDTH)
+const blockWidth = ref(0)
+const isConnectionSource = ref(false)
+const isMouseOnBlock = ref(false)
+
+builder.initDraggableForExitsByUuid()
+
+const blockClasses = computed(() => trees.ui.blockClasses)
+
+const blockExitsLength = computed(() => props.block.exits.length)
+
+// With the `Default` exit
+const numberOfExitsShown = computed(() => props.block.exits.length)
+
+const hasExitsShown = computed(() => numberOfExitsShown.value > 0)
+
+const hasMultipleExitsShown = computed(() => numberOfExitsShown.value > 1)
+
+const hasLayout = computed(() => isNumber(props.x) && isNumber(props.y))
+
+const isAssociatedWithActiveConnection = computed(() => !!filter(
+  builder.activeConnectionsContext,
+  (context) => context.sourceId === props.block.uuid || context.targetId === props.block.uuid,
+).length)
+
+const isAssociatedWithActiveConnectionAsSourceBlock = computed(() => !!filter(
+  builder.activeConnectionsContext,
+  (context) => context.sourceId === props.block.uuid,
+).length)
+
+const isAssociatedWithActiveConnectionAsTargetBlock = computed(() => !!filter(
+  builder.activeConnectionsContext,
+  (context) => context.targetId === props.block.uuid,
+).length)
+
+const isWaitingForConnection = computed(() => !isConnectionSource.value
+  && isMouseOnBlock.value
+  && builder.isConnectionCreationInProgress)
+
+const isBlockSelected = computed(() => includes(flow.selectedBlocks, props.block.uuid))
+
+const isConnectionCreateActive = computed(() => !!builder.operations[OperationKind.CONNECTION_CREATE].data)
+
+const isBlockActivated = computed(() => {
+  const {activeBlockId} = builder
+  if ((activeBlockId && activeBlockId === props.block.uuid) || isAssociatedWithActiveConnection.value) {
+    return true
   }
 
-  updated(): void {
-    if (this.$refs.draggable) {
-      this.blockWidth = (this.$refs.draggable as Vue).$el.clientWidth
-    }
+  const {data} = builder.operations[OperationKind.CONNECTION_CREATE]
+  return data?.targetId === props.block.uuid
+})
+
+const shouldShowBlockEditorForCurrentBlock = computed(() => builder.isBlockEditorOpen
+  && builder.activeBlockId === props.block.uuid)
+
+function setIsMouseOnBlock(value: boolean): void {
+  isMouseOnBlock.value = value
+}
+
+function setIsConnectionSource(value: boolean): void {
+  isConnectionSource.value = value
+}
+
+function updateLabelContainerMaxWidth(exitsLength = blockExitsLength.value, isRemoving = false): void {
+  // one exit
+  const blockExitElement = document.querySelector(`#block\\/${props.block.uuid} .block-exit`) as HTMLElement
+
+  if (!blockExitElement) {
+    console.debug('blockExitWidth', 'DOM not ready yet on', `#block\\/${props.block.uuid} .block-exit`)
+    return
   }
 
-  mounted(): void {
-    this.$nextTick(function onMounted() {
-      this.updateLabelContainerMaxWidth()
-    })
-
-    window.addEventListener('message', message => {
-      if (message.data === BLOCK_RESET_CONNECTIONS) {
-        this.activeConnectionsContext.forEach(context => {
-          this.deactivateConnectionFromExitUuid({exitUuid: context.exitId})
-        })
-      }
-    })
-  }
-
-  @Watch('blockExitsLength')
-  onBlockExitsLengthChanged(newValue: number, oldValue: number): void {
-    this.$nextTick(() => {
-      this.updateLabelContainerMaxWidth(newValue, newValue < oldValue)
-    })
-  }
-
-  @flowNamespace.State selectedBlocks!: IBlock['uuid'][]
-  @builderNamespace.State activeBlockId!: IBlock['uuid'] | null
-  @builderNamespace.State operations!: Record<OperationKind, SupportedOperation>
-  @builderNamespace.State activeConnectionsContext!: IConnectionContext[]
-  @builderNamespace.State isBlockEditorOpen!: boolean
-  @builderNamespace.State draggableForExitsByUuid: Record<string, Draggable>
-  @builderNamespace.State isConnectionCreationInProgress!: boolean
-  @State(({trees: {ui}}) => ui.blockClasses) blockClasses!: BlockClassNames
-  @builderNamespace.Getter isEditable!: boolean
-  @flowNamespace.Getter activeFlow?: IFlow
-
-  isMouseOnBlock = false
-
-  get blockExitsLength(): number {
-    return this.block.exits.length
-  }
-
-  get numberOfExitsShown(): number {
-    const {exits} = this.block
-    // With the `Default` exit
-    return exits.length
-  }
-
-  get hasExitsShown(): boolean {
-    return this.numberOfExitsShown > 0
-  }
-
-  get hasMultipleExitsShown(): boolean {
-    return this.numberOfExitsShown > 1
-  }
-
-  get hasLayout(): boolean {
-    return isNumber(this.x) && isNumber(this.y)
-  }
-
-  get isAssociatedWithActiveConnection(): boolean {
-    const {block, activeConnectionsContext} = this
-    return !!filter(activeConnectionsContext, (context) => context.sourceId === block.uuid || context.targetId === block.uuid).length
-  }
-
-  get isAssociatedWithActiveConnectionAsSourceBlock(): boolean {
-    const {block, activeConnectionsContext} = this
-    return !!filter(activeConnectionsContext, (context) => context.sourceId === block.uuid).length
-  }
-
-  get isAssociatedWithActiveConnectionAsTargetBlock(): boolean {
-    const {block, activeConnectionsContext} = this
-    return !!filter(activeConnectionsContext, (context) => context.targetId === block.uuid).length
-  }
-
-  get isWaitingForConnection(): boolean {
-    return !this.isConnectionSource && this.isMouseOnBlock && this.isConnectionCreationInProgress
-  }
-
-  get isBlockSelected(): boolean {
-    return includes(this.selectedBlocks, this.block.uuid)
-  }
-
-  // todo: does this component know too much, what out of the above mapped state can be mapped?
-  // todo: We should likely also proxy our resource resolving so that as to mitigate the need to see all resources and generate a context
-
-  get isConnectionCreateActive(): boolean {
-    const {operations} = this
-    return !!operations[OperationKind.CONNECTION_CREATE].data
-  }
-
-  get isBlockActivated(): boolean {
-    const {activeBlockId, isAssociatedWithActiveConnection, block, operations} = this
-    if ((activeBlockId && activeBlockId === block.uuid) || isAssociatedWithActiveConnection) {
-      return true
-    }
-
-    const {data} = operations[OperationKind.CONNECTION_CREATE]
-    return data?.targetId === block.uuid
-  }
-
-  get shouldShowBlockEditorForCurrentBlock(): boolean {
-    return this.isBlockEditorOpen && this.activeBlockId === this.block.uuid
-  }
-
-  @builderNamespace.Mutation activateBlock!: () => void
-  @builderNamespace.Mutation initDraggableForExitsByUuid!: () => void
-  @builderNamespace.Mutation setIsBlockEditorOpen!: (value: boolean) => void
-  @builderNamespace.Mutation deactivateConnectionFromExitUuid!: ({exitUuid}: {exitUuid: IBlockExit['uuid']}) => void
-
-  // ConnectionCreate
-  @builderNamespace.Action setConnectionCreateTargetBlock!: BlockAction
-  @builderNamespace.Action setConnectionCreateTargetBlockToNullFrom!: BlockAction
-  @builderNamespace.Action setBlockPositionTo!: BlockPositionAction
-
-  setIsMouseOnBlock(value: boolean): void {
-    this.isMouseOnBlock = value
-  }
-
-  setIsConnectionSource(value: boolean): void {
-    this.isConnectionSource = value
-  }
-
-  updateLabelContainerMaxWidth(blockExitsLength = this.blockExitsLength, isRemoving = false): void {
-    // one exit
-    const blockExitElement = document.querySelector(`#block\\/${this.block.uuid} .block-exit`) as HTMLElement
-
-    if (!blockExitElement) {
-      console.debug('blockExitWidth', 'DOM not ready yet on', `#block\\/${this.block.uuid} .block-exit`)
+  // This allows us to shrink .block-exit into the min-width before extending the block label container
+  // Removing exit
+  if (isRemoving) {
+    // -1: to force having LABEL_CONTAINER_MAX_WIDTH as possible
+    if (LABEL_CONTAINER_MAX_WIDTH < (exitsLength - 1) * blockExitElement.offsetWidth) {
+      // but set with `n x {outer width}`
+      labelContainerMaxWidth.value = (exitsLength - 1) * blockExitElement.offsetWidth
       return
     }
-
-    // This allows us to shrink .block-exit into the min-width before extending the block label container
-    // Removing exit
-    if (isRemoving) {
-      // -1: to force having LABEL_CONTAINER_MAX_WIDTH as possible
-      if (LABEL_CONTAINER_MAX_WIDTH < (blockExitsLength - 1) * blockExitElement.offsetWidth) {
-        // but set with `n x {outer width}`
-        this.labelContainerMaxWidth = (blockExitsLength - 1) * blockExitElement.offsetWidth
-        return
-      }
-      // Adding new exit
-    } else if (LABEL_CONTAINER_MAX_WIDTH < blockExitsLength * blockExitElement.clientWidth) {
-        // -1: to force having LABEL_CONTAINER_MAX_WIDTH as possible (especially when removing exits)
-        // but set with `n x {outer width}`
-        this.labelContainerMaxWidth = blockExitsLength * blockExitElement.offsetWidth
-        return
-      }
-
-    this.labelContainerMaxWidth = LABEL_CONTAINER_MAX_WIDTH
+    // Adding new exit
+  } else if (LABEL_CONTAINER_MAX_WIDTH < exitsLength * blockExitElement.clientWidth) {
+    // but set with `n x {outer width}`
+    labelContainerMaxWidth.value = exitsLength * blockExitElement.offsetWidth
+    return
   }
 
-  isExitActivatedForCreate(exit: IBlockExit): boolean {
-    const {data} = this.operations[OperationKind.CONNECTION_CREATE]
-    return data?.source?.exitId === exit.uuid
-  }
+  labelContainerMaxWidth.value = LABEL_CONTAINER_MAX_WIDTH
+}
 
-  activateBlockAsDropZone(): void {
-    const {block} = this
-    this.setConnectionCreateTargetBlock({block})
-  }
+function activateBlockAsDropZone(): void {
+  builder.setConnectionCreateTargetBlock({block: props.block})
+}
 
-  deactivateBlockAsDropZone(): void {
-    const {block} = this
-
-    if ((this.operations[OperationKind.CONNECTION_CREATE]).data?.targetId !== null) {
-      this.setConnectionCreateTargetBlockToNullFrom({block})
-    }
-  }
-
-  onMoved({position: {left: x, top: y}}: {position: {left: number, top: number}}): void {
-    // todo: try this the vuejs way where we push the change into state, then return false + modify draggable w/in store ?
-
-    const {block} = this
-    this.$nextTick(() => {
-      this.setBlockPositionTo({position: {x, y}, block})
-
-      forEach(this.draggableForExitsByUuid, (draggable, key) => {
-        try {
-          draggable.position()
-        } catch (e) {
-          console.warn('Block', 'onMoved', 'positioning draggable on', key, 'can\'t access property "initElm", props is undefined')
-        }
-      })
-      console.debug('Block', 'onMoved', 'positioned all of', this.draggableForExitsByUuid)
-    })
-  }
-
-  // todo: store the leaderlines in vuex and manip there --- aka the leaderline itself would simply _produce_ the
-  //       domain object which we thenceforth manip in vuex ?
-
-  selectBlock(): void {
-    let shouldBlockEditorBeVisible
-    if (this.activeBlockId !== this.block.uuid) {
-      shouldBlockEditorBeVisible = true
-    } else {
-      shouldBlockEditorBeVisible = !this.isBlockEditorOpen
-    }
-
-    this.setIsBlockEditorOpen(shouldBlockEditorBeVisible)
-
-    let routerName
-    if (this.isBlockEditorOpen) {
-      routerName = 'block-selected-details'
-      this.$emit('before-minimize')
-    } else {
-      routerName = 'block-selected'
-      this.$emit('before-expand')
-    }
-
-    this.$router.replace(
-      {
-        name: routerName,
-        params: {blockId: this.block.uuid},
-      },
-      undefined,
-      (err) => {
-        if (err == null) {
-          console.warn('Unknown navigation error has occurred when selecting a block')
-        } else if (err.name !== 'NavigationDuplicated') {
-          console.warn(err)
-        }
-      },
-    )
-  }
-
-  handleDraggableEndedForBlock(): void {
-    console.debug('Block', 'handleDraggableEndedForBlock')
-    forEach(this.block.exits, (exit) => {
-      delete this.draggableForExitsByUuid[exit.uuid]
-    })
-  }
-
-  handleDraggableDestroyedForBlock(): void {
-    console.debug('Block', 'handleDraggableDestroyedForBlock')
-    forEach(this.block.exits, (exit) => {
-      delete this.draggableForExitsByUuid[exit.uuid]
-    })
+function deactivateBlockAsDropZone(): void {
+  if (builder.operations[OperationKind.CONNECTION_CREATE].data?.targetId !== null) {
+    builder.setConnectionCreateTargetBlockToNullFrom({block: props.block})
   }
 }
 
-export default Block
+function onMoved({position: {left: x, top: y}}: {position: {left: number, top: number}}): void {
+  const {block} = props
+  nextTick(() => {
+    builder.setBlockPositionTo({position: {x, y}, block})
+
+    forEach(builder.draggableForExitsByUuid, (draggable, key) => {
+      try {
+        draggable.position()
+      } catch (e) {
+        console.warn('Block', 'onMoved', 'positioning draggable on', key, 'can\'t access property "initElm", props is undefined')
+      }
+    })
+    console.debug('Block', 'onMoved', 'positioned all of', builder.draggableForExitsByUuid)
+  })
+}
+
+function selectBlock(): void {
+  let shouldBlockEditorBeVisible
+  if (builder.activeBlockId !== props.block.uuid) {
+    shouldBlockEditorBeVisible = true
+  } else {
+    shouldBlockEditorBeVisible = !builder.isBlockEditorOpen
+  }
+
+  builder.setIsBlockEditorOpen(shouldBlockEditorBeVisible)
+
+  let routerName
+  if (builder.isBlockEditorOpen) {
+    routerName = 'block-selected-details'
+    emit('before-minimize')
+  } else {
+    routerName = 'block-selected'
+    emit('before-expand')
+  }
+
+  router.replace({
+    name: routerName,
+    params: {blockId: props.block.uuid},
+  }).then((failure) => {
+    if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+      console.warn(failure)
+    }
+  }).catch((err) => {
+    console.warn(err)
+  })
+}
+
+function handleDraggableEndedForBlock(): void {
+  console.debug('Block', 'handleDraggableEndedForBlock')
+  forEach(props.block.exits, (exit) => {
+    delete builder.draggableForExitsByUuid[exit.uuid]
+  })
+}
+
+function handleDraggableDestroyedForBlock(): void {
+  console.debug('Block', 'handleDraggableDestroyedForBlock')
+  forEach(props.block.exits, (exit) => {
+    delete builder.draggableForExitsByUuid[exit.uuid]
+  })
+}
+
+watch(blockExitsLength, (newValue, oldValue) => {
+  nextTick(() => {
+    updateLabelContainerMaxWidth(newValue, newValue < oldValue)
+  })
+})
+
+onMounted(() => {
+  nextTick(() => {
+    updateLabelContainerMaxWidth()
+  })
+
+  window.addEventListener('message', (message) => {
+    if (message.data === BLOCK_RESET_CONNECTIONS) {
+      builder.activeConnectionsContext.forEach((context) => {
+        builder.deactivateConnectionFromExitUuid({exitUuid: context.exitId})
+      })
+    }
+  })
+})
+
+onUpdated(() => {
+  if (draggableRef.value) {
+    blockWidth.value = draggableRef.value.$el.clientWidth
+  }
+})
 </script>
 
 <style lang="scss">

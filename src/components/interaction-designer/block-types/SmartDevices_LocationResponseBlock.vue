@@ -5,76 +5,70 @@
       :show-semantic-label="false"
       :uses-default-contact-props-editor="usesDefaultContactPropsEditor"
       :uses-default-branching-editor="usesDefaultBranchingEditor"
-      @handleBranchingTypeChangedToUnified="handleBranchingTypeChangedToUnified({block})">
-      <slot
-        slot="description"
-        name="description" />
-      <slot
-        slot="resource-editors"
-        name="resource-editors">
-        <per-language-resource-editor :block="block" />
-      </slot>
-      <slot
-        slot="extras"
-        name="extras">
-        <threshold-editor
-          :block="block"
-          @commitAccuracyThresholdMetersChange="updateThreshold" />
-        <timeout-editor
-          :block="block"
-          @commitAccuracyTimeoutSecondsChange="updateTimeout" />
-      </slot>
-      <slot
-        slot="vendor-extras"
-        name="vendor-extras" />
-      <slot
-        slot="branching"
-        name="branching" />
-      <slot
-        slot="contact-props"
-        name="contact-props" />
-      <slot
-        slot="vendor"
-        name="vendor" />
+      @handle-branching-type-changed-to-unified="handleBranchingTypeChangedToUnified">
+      <template #description>
+        <slot name="description" />
+      </template>
+      <template #resource-editors>
+        <slot name="resource-editors">
+          <per-language-resource-editor :block="block" />
+        </slot>
+      </template>
+      <template #extras>
+        <slot name="extras">
+          <threshold-editor
+            :block="block"
+            @commitAccuracyThresholdMetersChange="updateThreshold" />
+          <timeout-editor
+            :block="block"
+            @commitAccuracyTimeoutSecondsChange="updateTimeout" />
+        </slot>
+      </template>
+      <template #vendor-extras>
+        <slot name="vendor-extras" />
+      </template>
+      <template #branching>
+        <slot name="branching" />
+      </template>
+      <template #contact-props>
+        <slot name="contact-props" />
+      </template>
+      <template #vendor>
+        <slot name="vendor" />
+      </template>
     </base-block>
   </div>
 </template>
 
 <script lang="ts">
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
-// import ILocationResponseBlock from '@floip/flow-runner/src/model/block/ILocationResponseBlock' // TODO: to be created on flow-runner side
-import {IBlock, IFlow, IResource} from '@floip/flow-runner'
 import LocationStore, {BLOCK_TYPE} from '@/store/flow/block-types/SmartDevices_LocationResponseBlockStore'
-import Lang from '@/lib/filters/lang'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
-import {mixins} from 'vue-class-component'
 
-const flowVuexNamespace = namespace('flow')
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-const builderVuexNamespace = namespace('builder')
+export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, LocationStore)
+</script>
 
-@Component({})
-export class SmartDevices_LocationResponseBlock extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: true}) readonly usesDefaultContactPropsEditor!: boolean
+<script setup lang="ts">
+import {IBlock} from '@floip/flow-runner'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
 
-  updateThreshold(value: number): void {
-    this.setAccuracyThreshold({blockId: this.block.uuid, value})
-  }
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: true,
+})
 
-  updateTimeout(value: number): void {
-    this.setAccuracyTimeout({blockId: this.block.uuid, value})
-  }
-
-  @blockVuexNamespace.Action setAccuracyThreshold!: ({blockId, value}: { blockId: IBlock['uuid'], value: number }) => Promise<string>
-  @blockVuexNamespace.Action setAccuracyTimeout!: ({blockId, value}: { blockId: IBlock['uuid'], value: number }) => Promise<string>
-  @blockVuexNamespace.Action handleBranchingTypeChangedToUnified!: ({block}: {block: IBlock}) => void
-
-  @builderVuexNamespace.Getter isEditable !: boolean
+function updateThreshold(value: number): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'setAccuracyThreshold', {blockId: props.block.uuid, value})
 }
 
-export default SmartDevices_LocationResponseBlock
-export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, LocationStore)
+function updateTimeout(value: number): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'setAccuracyTimeout', {blockId: props.block.uuid, value})
+}
+
+function handleBranchingTypeChangedToUnified(): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'handleBranchingTypeChangedToUnified', {block: props.block})
+}
 </script>

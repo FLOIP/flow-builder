@@ -1,27 +1,25 @@
 <template>
   <div class="block-title d-flex justify-content-between">
     <p class="block-type">
-      {{ lang.trans(`flow-builder.${block.type}`) }}
+      {{ trans(`flow-builder.${block.type}`) }}
     </p>
     <div class="d-flex">
       <slot name="right"/>
       <i
-        v-if="activeFlow.first_block_id === block.uuid"
+        v-if="flow.activeFlow!.first_block_id === block.uuid"
         class="glyphicon glyphicon-arrow-down" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import {computed, defineProps} from 'vue'
-import {IBlock, IFlow} from '@floip/flow-runner'
-import {useStore} from '@/store/useStore'
-import {lang} from '@/lib/filters/lang'
+import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const store = useStore()
-const props = defineProps<{
+defineProps<{
   block: IBlock,
 }>()
 
-const activeFlow = computed<IFlow>(() => store.getters['flow/activeFlow'])
+const flow = useFlowStore()
 </script>

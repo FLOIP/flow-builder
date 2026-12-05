@@ -1,7 +1,7 @@
 <template>
   <div
     :key="componentKey"
-    v-b-tooltip.hover.bottom="tooltip"
+    v-tooltip.hover.bottom="tooltip"
     class="block-exit flex-grow-1"
     @mousemove="updateCursorPosition"
     @click="exit.destination_block && handleRemoveConnection()">
@@ -14,7 +14,7 @@
         v-if="!(isHovered || isExitActivatedForCreate)"
         class="d-flex flex-row justify-content-between align-items-center w-100 px-1">
         <div
-          v-b-tooltip.hover.bottom="exit.test"
+          v-tooltip.hover.bottom="exit.test"
           class="block-exit-name-text">
           {{ exit.name || '(untitled)' }}
         </div>
@@ -88,19 +88,19 @@
 </template>
 
 <script setup lang="ts">
-import {computed, defineEmits, defineProps, nextTick, ref} from 'vue'
+import {computed, markRaw, nextTick, ref} from 'vue'
 import {IBlock, IBlockExit} from '@floip/flow-runner'
 import {
   generateConnectionLayoutKeyFor,
   OperationKind,
   SupportedOperation,
+  useBuilderStore,
 } from '@/store/builder'
 import {BLOCK_RESET_CONNECTIONS} from '@/components/interaction-designer/block/Block.vue'
 import {colorStates} from '@/components/interaction-designer/Connection.vue'
-import {useStore} from '@/store/useStore'
-import {lang} from '@/lib/filters/lang'
+import {trans} from '@/lib/filters/lang'
 
-const store = useStore()
+const builder = useBuilderStore()
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Draggable = any
@@ -114,10 +114,9 @@ const props = defineProps<{
   exit: IBlockExit,
 }>()
 
-// eslint-disable-next-line no-spaced-func,func-call-spacing
 const emit = defineEmits<{
-  (e: 'connection-create-start'): void,
-  (e: 'connection-create-end'): void,
+  'connection-create-start': [],
+  'connection-create-end': [],
 }>()
 
 const isDragged = ref(false)
@@ -128,10 +127,9 @@ const livePosition = ref<{x: number, y: number} | null>(null)
 const cursorPosition = ref<{x: number, y: number} | null>(null)
 const componentKey = ref(0)
 
-const isEditable = computed<boolean>(() => store.getters['builder/isEditable'])
+const isEditable = computed<boolean>(() => builder.isEditable)
 
-const operations = computed<Record<OperationKind, SupportedOperation>>(() =>
-  store.state.builder.operations)
+const operations = computed<Record<OperationKind, SupportedOperation>>(() => builder.operations)
 
 const isConnectionCreateActive = computed(() =>
   operations.value[OperationKind.CONNECTION_CREATE].data !== null)
@@ -145,9 +143,9 @@ const tooltip = computed<string>(() => {
   if (!isEditable.value) {
     return ''
   } else if (props.exit.destination_block !== undefined) {
-    return lang.trans('flow-builder.tooltip-remove-connection')
+    return trans('flow-builder.tooltip-remove-connection')
   } else {
-    return lang.trans('flow-builder.tooltip-new-connection')
+    return trans('flow-builder.tooltip-new-connection')
   }
 })
 
@@ -160,11 +158,9 @@ const exitNameClass = computed(() => ({
   'is-connected-and-on-hover': props.exit.destination_block != null && isHovered.value,
 }))
 
-const blocksById = computed<Record<IBlock['uuid'], IBlock>>(() =>
-  store.getters['builder/blocksById'])
+const blocksById = computed<Record<IBlock['uuid'], IBlock>>(() => builder.blocksById)
 
-const draggableForExitsByUuid = computed<Record<string, Draggable>>(() =>
-  store.state.builder.draggableForExitsByUuid)
+const draggableForExitsByUuid = computed<Record<string, Draggable>>(() => builder.draggableForExitsByUuid)
 
 function forceRender(): void {
   componentKey.value += 1
@@ -179,15 +175,16 @@ function updateCursorPosition(e: MouseEvent): void {
 
 function handleRemoveConnection(): void {
   setIsLineClicked(false)
-  store.commit('builder/deactivateConnectionFromExitUuid', {exitUuid: props.exit.uuid}, {root: true})
-  store.dispatch('builder/removeConnectionFrom', {block: props.block, exit: props.exit}, {root: true})
+  builder.deactivateConnectionFromExitUuid({exitUuid: props.exit.uuid})
+  builder.removeConnectionFrom({block: props.block, exit: props.exit})
   // force render, useful if the exit label is very short
-  this.forceRender()
+  forceRender()
 }
 
 function handleDraggableInitializedFor({draggable}: {draggable: Draggable}): void {
   const exitId = props.exit.uuid
-  draggableForExitsByUuid.value[exitId] = draggable
+  // markRaw keeps the PlainDraggable instance unproxied when read back from state.
+  draggableForExitsByUuid.value[exitId] = markRaw(draggable)
 
   const {left, top} = draggable
 
@@ -208,7 +205,7 @@ function adjustDraggablePosition(draggable: Draggable): void {
 }
 
 function onCreateExitDragStarted({draggable}: {draggable: Draggable}): void {
-  store.commit('builder/setIsConnectionCreationInProgress', {value: true}, {root: true})
+  builder.setIsConnectionCreationInProgress({value: true})
 
   window.postMessage(BLOCK_RESET_CONNECTIONS, '*')
 
@@ -218,11 +215,11 @@ function onCreateExitDragStarted({draggable}: {draggable: Draggable}): void {
 
   const {left: x, top: y} = draggable
 
-  store.dispatch('builder/initializeConnectionCreateWith', {
+  builder.initializeConnectionCreateWith({
     block: props.block,
     exit: props.exit,
     position: {x, y},
-  }, {root: true})
+  })
 
   adjustDraggablePosition(draggable)
 }
@@ -232,7 +229,7 @@ function onCreateExitDragged({position: {left: x, top: y}}: {position: {left: nu
 }
 
 function onCreateExitDragEnded({draggable}: {draggable: Draggable}): void {
-  store.commit('builder/setIsConnectionCreationInProgress', {value: false}, {root: true})
+  builder.setIsConnectionCreationInProgress({value: false})
 
   isDragged.value = false
 
@@ -245,7 +242,7 @@ function onCreateExitDragEnded({draggable}: {draggable: Draggable}): void {
 
   Object.assign(draggable, {left, top})
 
-  store.dispatch('builder/applyConnectionCreate', null, {root: true})
+  builder.applyConnectionCreate()
 
   livePosition.value = null
 }

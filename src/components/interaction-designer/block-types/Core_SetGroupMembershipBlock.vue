@@ -5,76 +5,74 @@
       :show-semantic-label="false"
       :uses-default-contact-props-editor="usesDefaultContactPropsEditor"
       :uses-default-branching-editor="usesDefaultBranchingEditor"
-      @handleBranchingTypeChangedToUnified="handleBranchingTypeChangedToUnified({block})">
-      <slot
-        slot="description"
-        name="description" />
-      <slot
-        slot="resource-editors"
-        name="resource-editors" />
-      <slot
-        slot="extras"
-        name="extras">
-        <group-membership-editor
-          :block="block"
-          :available-groups="finalGroupOptions"
-          :has-groups-loading="hasGroupsLoading" />
-      </slot>
-      <slot
-        slot="vendor-extras"
-        name="vendor-extras" />
-      <slot
-        slot="branching"
-        name="branching" />
-      <slot
-        slot="contact-props"
-        name="contact-props" />
-      <slot
-        slot="vendor"
-        name="vendor" />
+      @handle-branching-type-changed-to-unified="handleBranchingTypeChangedToUnified">
+      <template #description>
+        <slot name="description" />
+      </template>
+      <template #resource-editors>
+        <slot name="resource-editors" />
+      </template>
+      <template #extras>
+        <slot name="extras">
+          <group-membership-editor
+            :block="block"
+            :available-groups="finalGroupOptions"
+            :has-groups-loading="hasGroupsLoading" />
+        </slot>
+      </template>
+      <template #vendor-extras>
+        <slot name="vendor-extras" />
+      </template>
+      <template #branching>
+        <slot name="branching" />
+      </template>
+      <template #contact-props>
+        <slot name="contact-props" />
+      </template>
+      <template #vendor>
+        <slot name="vendor" />
+      </template>
     </base-block>
   </div>
 </template>
 
 <script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {namespace, State} from 'vuex-class'
-
-import Lang from '@/lib/filters/lang'
+import SetGroupMembershipStore, {BLOCK_TYPE} from '@/store/flow/block-types/Core_SetGroupMembershipStore'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
-import SetGroupMembershipStore, {ADD_KEY, BLOCK_TYPE, IGroupOption, REMOVE_KEY} from '@/store/flow/block-types/Core_SetGroupMembershipStore'
-import {IBlock, IFlow, IGroupMembership} from '@floip/flow-runner'
-import {mixins} from 'vue-class-component'
 
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-
-@Component({})
-export class Core_SetGroupMembershipBlock extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: false}) readonly usesDefaultContactPropsEditor!: boolean
-
- /**
-  * The availableGroups and hasGroupsLoading are forwarded to group-membership-editor as is.
-  * @see group-membership-editor for details of use
-  */
-  @Prop() readonly availableGroups?: IGroupMembership[]
-  @Prop() readonly hasGroupsLoading?: boolean
-
-  @blockVuexNamespace.Action handleBranchingTypeChangedToUnified!: ({block}: {block: IBlock}) => void
-  @State(({trees: {ui: {groups}}}) => groups) groupsFromUiConfig!: IGroupOption[]
-
-  /**
-   * If availableGroups is not provided, use the groups from the ui config
-   * In general, we specify the availableGroups at the consumer level to customize this component
-   */
-  get finalGroupOptions(): IGroupMembership[] {
-    return this.availableGroups || this.groupsFromUiConfig.map(({id, name}) => ({group_key: id, group_name: name}))
-  }
-}
-
-export default Core_SetGroupMembershipBlock
 export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, SetGroupMembershipStore)
+</script>
+
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IBlock, IGroupMembership} from '@floip/flow-runner'
+import {IGroupOption} from '@/store/flow/block-types/Core_SetGroupMembershipStore'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
+import {useTreesStore} from '@/store/trees/trees'
+
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+  /** Forwarded to group-membership-editor as is. */
+  availableGroups?: IGroupMembership[],
+  hasGroupsLoading?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: false,
+  availableGroups: undefined,
+  hasGroupsLoading: undefined,
+})
+
+const trees = useTreesStore()
+
+/** Consumers usually pass availableGroups; otherwise the groups from the ui config are used. */
+const finalGroupOptions = computed<IGroupMembership[]>(() => props.availableGroups
+  || trees.ui.groups.map(({id, name}: IGroupOption) => ({group_key: id, group_name: name})))
+
+function handleBranchingTypeChangedToUnified(): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'handleBranchingTypeChangedToUnified', {block: props.block})
+}
 </script>
 
 <style lang="css" scoped>
