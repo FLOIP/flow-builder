@@ -1,0 +1,619 @@
+{
+  "Core.Case": {
+    "block": {
+      "config": {},
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.Case",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "ADVANCED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "Core.Log": {
+    "block": {
+      "config": {
+        "message": ""
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.Log",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "Core.Output": {
+    "block": {
+      "config": {
+        "value": "@"
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.Output",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "Core.RunFlow": {
+    "block": {
+      "config": {
+        "flow_id": ""
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.RunFlow",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "Core.SetContactProperty": {
+    "block": {
+      "config": {
+        "set_contact_property": []
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.SetContactProperty",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "Core.SetGroupMembership": {
+    "block": {
+      "config": {
+        "clear": false,
+        "groups": [],
+        "is_member": true
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-2",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "Core.SetGroupMembership",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": []
+  },
+  "MobilePrimitives.Message": {
+    "block": {
+      "config": {
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "MobilePrimitives.Message",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "MobilePrimitives.NumericResponse": {
+    "block": {
+      "config": {
+        "prompt": "uuid-2",
+        "validation_maximum": "__undefined__",
+        "validation_minimum": "__undefined__"
+      },
+      "exits": [
+        {
+          "destination_block": "__undefined__",
+          "name": "Valid",
+          "semantic_label": "__undefined__",
+          "test": "@ISNUMBER(block.value)",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        },
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-4",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "MobilePrimitives.NumericResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "MobilePrimitives.OpenResponse": {
+    "block": {
+      "config": {
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "MobilePrimitives.OpenResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "MobilePrimitives.SelectManyResponse": {
+    "block": {
+      "config": {
+        "choices": [],
+        "maximum_choices": "__undefined__",
+        "minimum_choices": "__undefined__",
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "MobilePrimitives.SelectManyResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "EXIT_PER_CHOICE",
+            "choices": {},
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "MobilePrimitives.SelectOneResponse": {
+    "block": {
+      "config": {
+        "choices": [],
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "MobilePrimitives.SelectOneResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "EXIT_PER_CHOICE",
+            "choices": {},
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "SmartDevices.LocationResponse": {
+    "block": {
+      "config": {
+        "accuracy_threshold_meters": 5,
+        "accuracy_timeout_seconds": 120,
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "destination_block": "__undefined__",
+          "name": "Valid",
+          "semantic_label": "__undefined__",
+          "test": "NOT(block.value = false)",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        },
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-4",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "SmartDevices.LocationResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  },
+  "SmartDevices.PhotoResponse": {
+    "block": {
+      "config": {
+        "prompt": "uuid-2"
+      },
+      "exits": [
+        {
+          "destination_block": "__undefined__",
+          "name": "Valid",
+          "semantic_label": "__undefined__",
+          "test": "NOT(block.value = false)",
+          "uuid": "uuid-3",
+          "vendor_metadata": {}
+        },
+        {
+          "default": true,
+          "destination_block": "__undefined__",
+          "name": "Default",
+          "semantic_label": "__undefined__",
+          "test": "",
+          "uuid": "uuid-4",
+          "vendor_metadata": {}
+        }
+      ],
+      "label": "",
+      "name": "",
+      "semantic_label": "",
+      "tags": [],
+      "type": "SmartDevices.PhotoResponse",
+      "uuid": "uuid-1",
+      "vendor_metadata": {
+        "floip": {
+          "ui_metadata": {
+            "branching_type": "UNIFIED",
+            "should_auto_update_name": true
+          }
+        }
+      }
+    },
+    "resources": [
+      {
+        "uuid": "uuid-2",
+        "values": [
+          {
+            "content_type": "TEXT",
+            "language_id": "eng",
+            "modes": [
+              "SMS"
+            ],
+            "value": ""
+          },
+          {
+            "content_type": "AUDIO",
+            "language_id": "eng",
+            "modes": [
+              "IVR"
+            ],
+            "value": ""
+          }
+        ]
+      }
+    ]
+  }
+}
