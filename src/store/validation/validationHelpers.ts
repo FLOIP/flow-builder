@@ -210,10 +210,28 @@ export function flatValidationStatuses({
   })
 }
 
+const SCHEMA_ROOT = '/node_modules/@floip/flow-runner/dist/resources/validationSchema'
+// Bundled eagerly because the validators are built synchronously. Shared module objects, as `require` returned.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const schemas: Record<string, any> = import.meta.glob(
+  '/node_modules/@floip/flow-runner/dist/resources/validationSchema/*/*.json',
+  {eager: true, import: 'default'},
+)
+
+/** Throws with code MODULE_NOT_FOUND for an unknown schema, as the `require` it replaces did. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function loadSchema(schemaVersion: string, file: string): any {
+  const schema = schemas[`${SCHEMA_ROOT}/${schemaVersion}/${file}`]
+  if (schema === undefined) {
+    throw Object.assign(new Error(`Cannot find schema ${schemaVersion}/${file}`), {code: 'MODULE_NOT_FOUND'})
+  }
+  return schema
+}
+
 export function getOrCreateFlowValidator(schemaVersion: string): ValidateFunction {
   const validationType = 'flow'
   if (isEmpty(validators) || !validators.has(validationType)) {
-    const flowJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/flowSpecJsonSchema.json`)
+    const flowJsonSchema = loadSchema(schemaVersion, 'flowSpecJsonSchema.json')
 
     // remove `blocks` & `resources` properties from IFlow schema to avoid double validations
     flowJsonSchema.definitions.IFlow.additionalProperties = true
@@ -231,14 +249,14 @@ export function getOrCreateFlowValidator(schemaVersion: string): ValidateFunctio
 export function getOrCreateContainerImportValidator(schemaVersion: string): ValidateFunction {
   // for a reason we don't know so far, we should not use the cached validator `validators` when importing a container
   // in fact, the 1st import would work, but the 2nd one (without refreshing the page) would keep having wrong validation errors
-  const flowJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/flowSpecJsonSchema.json`)
+  const flowJsonSchema = loadSchema(schemaVersion, 'flowSpecJsonSchema.json')
   return createDefaultJsonSchemaValidatorFactoryFor(flowJsonSchema, '#/definitions/IContainer')
 }
 
 export function getOrCreateLanguageValidator(schemaVersion: string): ValidateFunction {
   const validationType = 'language'
   if (isEmpty(validators) || !validators.has(validationType)) {
-    const flowJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/flowSpecJsonSchema.json`)
+    const flowJsonSchema = loadSchema(schemaVersion, 'flowSpecJsonSchema.json')
     validators.set(validationType, createDefaultJsonSchemaValidatorFactoryFor(flowJsonSchema, '#/definitions/ILanguage'))
   }
   return validators.get(validationType)!
@@ -247,7 +265,7 @@ export function getOrCreateLanguageValidator(schemaVersion: string): ValidateFun
 export function getOrCreateResourceValidator(schemaVersion: string): ValidateFunction {
   const validationType = 'resource'
   if (isEmpty(validators) || !validators.has(validationType)) {
-    const flowJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/flowSpecJsonSchema.json`)
+    const flowJsonSchema = loadSchema(schemaVersion, 'flowSpecJsonSchema.json')
     validators.set(validationType, createDefaultJsonSchemaValidatorFactoryFor(flowJsonSchema, '#/definitions/IResource'))
   }
   return validators.get(validationType)!
@@ -267,8 +285,7 @@ export function validateBlockWithJsonSchema({block, schemaVersion, customBlockJs
     let blockJsonSchema
     try {
       if (customBlockJsonSchema == null) {
-        // eslint-disable-next-line import/no-dynamic-require,global-require
-        blockJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/I${blockTypeWithoutNameSpace}Block.json`)
+        blockJsonSchema = loadSchema(schemaVersion, `I${blockTypeWithoutNameSpace}Block.json`)
         validate = createDefaultJsonSchemaValidatorFactoryFor(blockJsonSchema)
       } else {
         validate = createDefaultJsonSchemaValidatorFactoryFor(customBlockJsonSchema)
@@ -277,8 +294,7 @@ export function validateBlockWithJsonSchema({block, schemaVersion, customBlockJs
       if (e.code === 'MODULE_NOT_FOUND') {
         console.warn(`A Specific Validator for the ${blockTypeWithoutNameSpace}Block could not be found. `
           + `Falling back the generic Block validator for ${schemaVersion}`)
-        // eslint-disable-next-line import/no-dynamic-require,global-require
-        blockJsonSchema = require(`@floip/flow-runner/dist/resources/validationSchema/${schemaVersion}/flowSpecJsonSchema.json`)
+        blockJsonSchema = loadSchema(schemaVersion, 'flowSpecJsonSchema.json')
         validate = createDefaultJsonSchemaValidatorFactoryFor(blockJsonSchema, '#/definitions/IBlock')
       } else {
         throw e
