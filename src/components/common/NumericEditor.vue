@@ -4,7 +4,7 @@
       {{ label }}
       <font-awesome-icon
         v-if="tooltipHint"
-        v-b-tooltip.hover="tooltipHint"
+        v-tooltip.hover="tooltipHint"
         :icon="['fas', 'info-circle']"
         class="fa-btn text-primary" />
     </label>
@@ -18,41 +18,46 @@
         class="form-control"
         :class="{ 'is-invalid': isInvalid }"
         :placeholder="placeholder"
-        :value="value"
+        :value="modelValue"
         @keypress="filterNumeric"
-        @keydown="$emit('keydown', $event)"
-        @input="$emit('input', $event.target.value)">
+        @keydown="emit('keydown', $event)"
+        @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)">
     </div>
     <slot />
   </div>
 </template>
 
-<script lang="ts">
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 
-@Component({})
-export class NumericEditor extends mixins(Lang) {
-  @Prop({type: Boolean}) readonly validState?: boolean
-  @Prop({type: [String, Number], required: true}) readonly label!: string | number
-  @Prop({type: String, default: ''}) readonly placeholder!: string
-  @Prop({type: [String, Number]}) readonly value?: string | number
-  @Prop({type: String, default: '[0-9-]'}) readonly regexNumericFiltering!: string
-  @Prop({type: String, default: ''}) readonly subTitle!: string
-  @Prop({type: String, default: ''}) readonly tooltipHint!: string
+const props = withDefaults(defineProps<{
+  validState?: boolean,
+  label: string | number,
+  placeholder?: string,
+  modelValue?: string | number,
+  regexNumericFiltering?: string,
+  subTitle?: string,
+  tooltipHint?: string,
+}>(), {
+  validState: false,
+  placeholder: '',
+  modelValue: undefined,
+  regexNumericFiltering: '[0-9-]',
+  subTitle: '',
+  tooltipHint: '',
+})
 
-  get isInvalid(): boolean {
-    // Strict comparison, because `undefined` doesn't mean invalid
-    return typeof this.validState === 'boolean' && !this.validState
-  }
+const emit = defineEmits<{
+  'update:modelValue': [value: string],
+  keydown: [event: KeyboardEvent],
+}>()
 
-  filterNumeric(e: KeyboardEvent): void {
-    if ((new RegExp(this.regexNumericFiltering, 'g').exec(e.key)) === null) {
-      e.preventDefault()
-    }
+// Strict comparison, because `undefined` doesn't mean invalid
+const isInvalid = computed(() => typeof props.validState === 'boolean' && !props.validState)
+
+function filterNumeric(e: KeyboardEvent): void {
+  if ((new RegExp(props.regexNumericFiltering, 'g').exec(e.key)) === null) {
+    e.preventDefault()
   }
 }
-
-export default NumericEditor
 </script>

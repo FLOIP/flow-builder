@@ -1,12 +1,15 @@
-import {filter, flatMap, isEqual, keyBy, map, mapValues, union, reject} from 'lodash'
-import Vue from 'vue'
-import {ActionTree, GetterTree, Module, MutationTree} from 'vuex'
-import {IRootState} from '@/store'
+import {filter, flatMap, isEqual, keyBy, map, mapValues, unionWith, reject} from 'lodash'
+import {toRaw} from 'vue'
+import {defineStore} from 'pinia'
 import {IBlock, IBlockExit, IBlockUIMetadataCanvasCoordinates, IContext, ValidationException} from '@floip/flow-runner'
 import {IDeepBlockExitIdWithinFlow} from '@/store/flow/block'
 import {routeFrom} from '@/lib/mixins/Routes'
 import InProgressAction from '@/components/notification/InProgressAction.vue'
 import Lang from '@/lib/filters/lang'
+import {useNotifier} from '@/lib/notifications'
+import {useFlowStore} from '@/store/flow'
+import {useTreesStore} from '@/store/trees/trees'
+import {BlockTypeModule, registerBlockType} from '@/store/flow/block-types/registry'
 
 // The "Saving" text flashes too quickly w/o actual backend interaction
 export const SAVING_ANIMATION_DURATION = 1000
@@ -82,92 +85,91 @@ export const stateFactory = (): IBuilderState => ({
 
 export type ConnectionLayout = any[]
 
-export const getters: GetterTree<IBuilderState, IRootState> = {
-  activeBlock: ({activeBlockId}, {blocksById}) => (activeBlockId ? blocksById[activeBlockId] : null),
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type BuilderStoreContext = IBuilderState & {$state: IBuilderState} & Record<string, any>
 
-  blocksById: (_state, _getters, _rootState, rootGetters) => {
-    const {blocks} = rootGetters['flow/activeFlow'] ? rootGetters['flow/activeFlow'] : {blocks: []}
+// `isEditable`, `hasFlowChanges` and `interactionDesignerHeaderBoundingClientRect` were getters
+// returning the state key of the same name; Pinia exposes state directly, so they are gone.
+export const getters = {
+  activeBlock(this: BuilderStoreContext): IBlock | null {
+    return this.activeBlockId ? this.blocksById[this.activeBlockId] : null
+  },
+
+  blocksById(): Record<string, IBlock> {
+    const activeFlow = useFlowStore().activeFlow
+    const {blocks} = activeFlow ? activeFlow : {blocks: []}
     return keyBy(blocks, 'uuid')
   },
 
-  nodeLabelsById: (_state, _getters, {flow: {flows}}) => mapValues(keyBy(flows[0].blocks, 'uuid'), 'label'),
+  nodeLabelsById(): Record<string, string | undefined> {
+    return mapValues(keyBy(useFlowStore().flows[0].blocks, 'uuid'), 'label')
+  },
 
-  exitLabelsById: (_state, _getters, {flow: {flows}}) => mapValues(keyBy(flatMap(flows[0].blocks, 'exits'), 'uuid'), 'label'),
+  exitLabelsById(): Record<string, unknown> {
+    return mapValues(keyBy(flatMap(useFlowStore().flows[0].blocks, 'exits'), 'uuid'), 'label')
+  },
 
-  isEditable: (state) => state.isEditable,
+  isBuilderCanvasEnabled: (state: IBuilderState): boolean => state.activeMainComponent === 'builder',
 
-  hasFlowChanges: (state) => state.hasFlowChanges,
-
-  interactionDesignerHeaderBoundingClientRect: (state) => state.interactionDesignerHeaderBoundingClientRect,
-
-  isBuilderCanvasEnabled: (state) => state.activeMainComponent === 'builder',
-
-  isResourceViewerCanvasEnabled: (state) => state.activeMainComponent === 'resource-viewer',
+  isResourceViewerCanvasEnabled: (state: IBuilderState): boolean => state.activeMainComponent === 'resource-viewer',
 }
 
-export const mutations: MutationTree<IBuilderState> = {
-  resetBuilderState(state, builderState) {
-    Object.assign(state, builderState)
+/** Former Vuex mutations. */
+export const mutations = {
+  resetBuilderState(this: BuilderStoreContext, builderState: Partial<IBuilderState>) {
+    Object.assign(this.$state, builderState)
   },
-  activateBlock(state, {blockId}: { blockId: IBlock['uuid'] | null }) {
-    state.activeBlockId = blockId
+  activateBlock(this: BuilderStoreContext, {blockId}: { blockId: IBlock['uuid'] | null }) {
+    this.activeBlockId = blockId
 
     // simulate engaging with specified block
     // FlowRunner.prototype.navigateTo(block, state as unknown as IContext)
   },
 
-  activateConnection(state, {connectionContext}) {
-    state.activeConnectionsContext = union([connectionContext], state.activeConnectionsContext)
+  activateConnection(this: BuilderStoreContext, {connectionContext}: {connectionContext: IConnectionContext}) {
+    this.activeConnectionsContext = unionWith([connectionContext], this.activeConnectionsContext, (a, b) => toRaw(a) === toRaw(b))
   },
 
-  setActiveMainComponent(state, {mainComponent}: {mainComponent: string | undefined}) {
-    state.activeMainComponent = mainComponent
+  setActiveMainComponent(this: BuilderStoreContext, {mainComponent}: {mainComponent: string | undefined}) {
+    this.activeMainComponent = mainComponent
   },
 
-  deactivateConnection(state, {connectionContext}) {
-    state.activeConnectionsContext = filter(state.activeConnectionsContext, (context) => context !== connectionContext)
+  deactivateConnection(this: BuilderStoreContext, {connectionContext}: {connectionContext: IConnectionContext}) {
+    this.activeConnectionsContext = filter(this.activeConnectionsContext, (context) => toRaw(context) !== toRaw(connectionContext))
   },
 
-  deactivateConnectionFromExitUuid(state, {exitUuid}: {exitUuid: IBlockExit['uuid']}) {
-    state.activeConnectionsContext = reject(state.activeConnectionsContext, (context) => context.exitId === exitUuid)
+  deactivateConnectionFromExitUuid(this: BuilderStoreContext, {exitUuid}: {exitUuid: IBlockExit['uuid']}) {
+    this.activeConnectionsContext = reject(this.activeConnectionsContext, (context) => context.exitId === exitUuid)
   },
 
-  setIsConnectionCreationInProgress(state, {value}: {value: boolean}) {
-    state.isConnectionCreationInProgress = value
+  setIsConnectionCreationInProgress(this: BuilderStoreContext, {value}: {value: boolean}) {
+    this.isConnectionCreationInProgress = value
   },
 
-  setOperation({operations}, {operation}: { operation: SupportedOperation }) {
-    operations[operation.kind] = operation
+  setOperation(this: BuilderStoreContext, {operation}: { operation: SupportedOperation }) {
+    this.operations[operation.kind] = operation
   },
 
-  setIsEditable(state, value) {
-    state.isEditable = value
+  initDraggableForExitsByUuid(this: BuilderStoreContext) {
+    this.draggableForExitsByUuid = {}
   },
 
-  setHasFlowChanges(state, value) {
-    state.hasFlowChanges = value
+  setIsBlockEditorOpen(this: BuilderStoreContext, value: boolean) {
+    this.isBlockEditorOpen = value
   },
 
-  initDraggableForExitsByUuid(state) {
-    state.draggableForExitsByUuid = {}
-  },
-
-  setIsBlockEditorOpen(state, value) {
-    state.isBlockEditorOpen = value
-  },
-
-  setInteractionDesignerHeaderBoundingClientRect(state, value) {
-    state.interactionDesignerHeaderBoundingClientRect = value
+  setInteractionDesignerHeaderBoundingClientRect(this: BuilderStoreContext, value: DOMRect) {
+    this.interactionDesignerHeaderBoundingClientRect = value
   },
 }
 
-export const actions: ActionTree<IBuilderState, IRootState> = {
-  removeConnectionFrom({commit}, {block: {uuid: blockId}, exit: {uuid: exitId}}) {
-    commit('flow/block_setBlockExitDestinationBlockId', {
+export const actions = {
+  removeConnectionFrom(this: BuilderStoreContext, {block: {uuid: blockId}, exit: {uuid: exitId}}: {block: IBlock, exit: IBlockExit}) {
+    useFlowStore().block_setBlockExitDestinationBlockId({
       blockId,
       exitId,
       destinationBlockId: undefined,
-    }, {root: true})
+    })
   },
 
   // @note: multiple connections can lead to same node, so it doesn't make sense to do a swap here; we'll be "appending"
@@ -178,11 +180,11 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
   // [OperationKind.CONNECTION_CREATE] //////////////////////////////////////////////////////////////
   /// ////////////////////////////////////////////////////////////////////////////////////////////////
 
-  initializeConnectionCreateWith({commit}, {
+  initializeConnectionCreateWith(this: BuilderStoreContext, {
     block: {uuid: blockId},
     exit: {uuid: exitId},
     position,
-  }) {
+  }: {block: IBlock, exit: IBlockExit, position: IPosition}) {
     if (!blockId || !exitId) {
       throw new ValidationException(`Unable to create connection without source: ${JSON.stringify({blockId, exitId})}`)
     }
@@ -194,11 +196,11 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
 
     // this would be a flight-monitor create(key)
 
-    commit('setOperation', {operation})
+    this.setOperation({operation})
   },
 
-  setConnectionCreateTargetBlock({commit, state}, {block}) {
-    const {data} = state.operations[OperationKind.CONNECTION_CREATE]
+  setConnectionCreateTargetBlock(this: BuilderStoreContext, {block}: {block: IBlock}) {
+    const {data} = this.operations[OperationKind.CONNECTION_CREATE]
     if (!data) {
       throw new ValidationException(`Unable to modify uninitialized operation: ${JSON.stringify(data)}`)
     }
@@ -209,11 +211,11 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
       data: {source, position, targetId: block.uuid},
     }
 
-    commit('setOperation', {operation})
+    this.setOperation({operation})
   },
 
-  setConnectionCreateTargetBlockToNullFrom({commit, state}, {block}) {
-    const {data} = state.operations[OperationKind.CONNECTION_CREATE]
+  setConnectionCreateTargetBlockToNullFrom(this: BuilderStoreContext, {block}: {block: IBlock}) {
+    const {data} = this.operations[OperationKind.CONNECTION_CREATE]
     if (!data) {
       throw new ValidationException(`Unable to modify uninitialized operation: ${JSON.stringify(data)}`)
     }
@@ -228,11 +230,11 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
       data: {source, position, targetId: null},
     }
 
-    commit('setOperation', {operation})
+    this.setOperation({operation})
   },
 
-  applyConnectionCreate({commit, state: {operations}}) {
-    const {data} = operations[OperationKind.CONNECTION_CREATE]
+  applyConnectionCreate(this: BuilderStoreContext) {
+    const {data} = this.operations[OperationKind.CONNECTION_CREATE]
     if (!data) {
       throw new ValidationException(`Unable to complete uninitialized operation: ${JSON.stringify(data)}`)
     }
@@ -242,34 +244,38 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
       targetId: destinationBlockId,
     } = data
 
-    commit('flow/block_setBlockExitDestinationBlockId', {blockId, exitId, destinationBlockId}, {root: true})
+    useFlowStore().block_setBlockExitDestinationBlockId({blockId, exitId, destinationBlockId})
 
     const operation: IConnectionCreateOperation = {kind: OperationKind.CONNECTION_CREATE, data: null}
-    commit('setOperation', {operation})
+    this.setOperation({operation})
   },
 
-  setIsEditable({commit}, value) {
-    const boolVal = Boolean(value)
-    commit('setIsEditable', boolVal)
+  /** Replaces both the Vuex mutation and the action of this name; the action's boolean coercion is kept. */
+  setIsEditable(this: BuilderStoreContext, value: unknown) {
+    this.isEditable = Boolean(value)
   },
 
-  setHasFlowChanges({commit}, value) {
-    commit('setHasFlowChanges', Boolean(value))
+  /** Replaces both the Vuex mutation and the action of this name; the action's boolean coercion is kept. */
+  setHasFlowChanges(this: BuilderStoreContext, value: unknown) {
+    this.hasFlowChanges = Boolean(value)
   },
 
   /**
    * Persist flow and notify user with notifications, update needed UIs if needed
    */
-  async persistFlowAndHandleUiState({dispatch, commit, state, rootGetters, rootState}): Promise<IContext | undefined> {
+  async persistFlowAndHandleUiState(this: BuilderStoreContext): Promise<IContext | undefined> {
+    const trees = useTreesStore()
+    const flow = useFlowStore()
     // Do not save if features not enabled or edit is not allowed
-    if (rootGetters.isFeatureTreeSaveEnabled === false || state.isEditable === false) {
+    if (trees.isFeatureTreeSaveEnabled === false || this.isEditable === false) {
       console.debug('skipping persistFlowAndHandleUiState')
       return undefined
     }
 
-    commit('setTreeSaving', true, {root: true})
-    commit('setIsEditable', false)
-    const inProgress = Vue.$toast.info({
+    const toast = useNotifier()
+    trees.setTreeSaving(true)
+    this.setIsEditable(false)
+    const inProgress = toast.info({
       component: InProgressAction,
       props: {
         textContent: Lang.trans('flow-builder.saving-flow'),
@@ -278,10 +284,10 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
       closeButton: false,
     })
 
-    const persistFlowAndReturnNewContainer: IContext | null = await dispatch('flow/flow_persist', {
-      persistRoute: routeFrom('flows.persistFlow', {}, rootState.trees.ui.routes),
-      flowContainer: rootGetters['flow/activeFlowContainer'],
-    }, {root: true})
+    const persistFlowAndReturnNewContainer: Promise<IContext | null> = flow.flow_persist({
+      persistRoute: routeFrom('flows.persistFlow', {}, trees.ui.routes),
+      flowContainer: flow.activeFlowContainer,
+    })
 
     const keepAnimatingIfPersistWasTooFast = new Promise(resolve => setTimeout(resolve, SAVING_ANIMATION_DURATION))
 
@@ -292,45 +298,51 @@ export const actions: ActionTree<IBuilderState, IRootState> = {
 
     if (newFlowContainer === null || newFlowContainer === undefined) {
       // A console error was logged in the flow/flow_persist, but we need to notify users here
-      Vue.$toast.error(`${Lang.trans('flow-builder.error-while-saving-flow')}`)
+      toast.error(`${Lang.trans('flow-builder.error-while-saving-flow')}`)
     } else {
-      Vue.$toast.success(`${Lang.trans('flow-builder.flow-saved')}`, {
+      toast.success(`${Lang.trans('flow-builder.flow-saved')}`, {
         timeout: 3000,
         hideProgressBar: true,
       })
     }
 
-    commit('setTreeSaving', false, {root: true})
-    commit('setIsEditable', true)
-    Vue.$toast.dismiss(inProgress)
+    trees.setTreeSaving(false)
+    this.setIsEditable(true)
+    toast.dismiss(inProgress)
 
     return newFlowContainer ?? undefined
   },
 
-  setBlockPositionTo({commit, rootGetters}, {position: {x, y}, block}) {
-    commit('flow/flow_updateBlockCoordinates', {
-      flowId: rootGetters['flow/activeFlow'].uuid,
+  setBlockPositionTo(this: BuilderStoreContext, {position: {x, y}, block}: {position: IPosition, block: IBlock}) {
+    const flow = useFlowStore()
+    flow.flow_updateBlockCoordinates({
+      flowId: flow.activeFlow!.uuid,
       blockId: block.uuid,
       coordinates: {x, y},
-    }, {root: true})
+    })
   },
 }
 
-export const store: Module<IBuilderState, IRootState> = {
-  namespaced: true,
+export const useBuilderStore = defineStore('builder', {
   state: stateFactory,
   getters,
-  mutations,
-  actions,
-}
+  actions: {
+    ...mutations,
+    ...actions,
+  },
+})
 
-export default store
+export type BuilderStore = ReturnType<typeof useBuilderStore>
 
+/**
+ * Returns an installer that registers a block type's store module. The installer's argument is ignored;
+ * it used to be the component whose `$store` received the module.
+ */
 export function createDefaultBlockTypeInstallerFor(
   blockType: IBlock['type'],
-  storeForBlockType: Module<any, IRootState>,
-) {
-  return (builder: Vue) => {
+  storeForBlockType: BlockTypeModule,
+): (_builder?: unknown) => void {
+  return () => {
     if (storeForBlockType === undefined || blockType === undefined) {
       // If this error happens, try to not import function from '@/lib' but directly from the file
       console.error('createDefaultBlockTypeInstallerFor',
@@ -338,7 +350,7 @@ export function createDefaultBlockTypeInstallerFor(
         'which might cause',
         '"TypeError: rawModule is undefined"')
     }
-    return builder.$store.hasModule(['flow', blockType]) || builder.$store.registerModule(['flow', blockType], storeForBlockType)
+    registerBlockType(blockType, storeForBlockType)
   }
 }
 

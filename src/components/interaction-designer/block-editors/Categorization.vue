@@ -1,21 +1,14 @@
 <template>
   <div class="categorization">
     <hr>
-    <label class="text-primary">{{ 'flow-builder.categorization' | trans }}</label>
+    <label class="text-primary">{{ trans('flow-builder.categorization') }}</label>
     <tag-selector :block="block" />
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {IBlock} from '@floip/flow-runner'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class Categorization extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-}
-
-export default Categorization
+withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 </script>

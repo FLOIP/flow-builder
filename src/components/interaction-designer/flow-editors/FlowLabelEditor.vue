@@ -3,45 +3,36 @@
     <text-editor
       v-model="label"
       :valid-state="validState"
-      :label="'flow-builder.flow-label' | trans"
-      :placeholder="'flow-builder.enter-flow-label' | trans"
+      :label="trans('flow-builder.flow-label')"
+      :placeholder="trans('flow-builder.enter-flow-label')"
       :class="{ 'is-invalid': isInvalid }"
       data-cy="Open-response-label" />
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {IBlock, IFlow} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IFlow} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  flow: IFlow,
+  validState?: boolean,
+}>(), {
+  validState: undefined,
+})
 
-@Component
-export class FlowLabelEditor extends mixins(Lang) {
-  @Prop() readonly flow!: IFlow
-  @Prop() validState?: boolean
+const flowStore = useFlowStore()
 
-  get isInvalid() {
-    // strict comparison, because `undefined` doesn't mean invalid
-    return this.validState === false
-  }
+// strict comparison, because `undefined` doesn't mean invalid
+const isInvalid = computed(() => props.validState === false)
 
-  get label(): IBlock['label'] {
-    return this.flow.label ?? ''
-  }
-
-  set label(label: IBlock['label']) {
-    this.flow_setLabel({flowId: this.flow.uuid, label})
-    //Also set the name
-    this.flow_setNameFromLabel({flowId: this.flow.uuid, label})
-  }
-
-  @flowVuexNamespace.Mutation flow_setLabel!: ({flowId, label}: {flowId: IFlow['uuid'], label: IFlow['label']}) => void
-  @flowVuexNamespace.Mutation flow_setNameFromLabel!: ({flowId, label}: {flowId: IFlow['uuid'], label: IFlow['label']}) => void
-}
-
-export default FlowLabelEditor
+const label = computed({
+  get: (): string => props.flow.label ?? '',
+  set: (value: string) => {
+    flowStore.flow_setLabel({flowId: props.flow.uuid, label: value})
+    flowStore.flow_setNameFromLabel({flowId: props.flow.uuid, label: value})
+  },
+})
 </script>

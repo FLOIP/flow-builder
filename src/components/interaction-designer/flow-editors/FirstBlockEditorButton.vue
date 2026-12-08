@@ -12,10 +12,10 @@
             :icon="['fac', 'enter']"
             class="fa-btn" />
           <template v-if="isStartBlock">
-            {{ 'flow-builder.currently-set-as-starting-block' | trans }}
+            {{ trans('flow-builder.currently-set-as-starting-block') }}
           </template>
           <template v-else>
-            {{ 'flow-builder.set-as-starting-block' | trans }}
+            {{ trans('flow-builder.set-as-starting-block') }}
           </template>
         </button>
       </div>
@@ -23,36 +23,28 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {IBlock, IFlow} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
-import {namespace} from 'vuex-class'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  isEditable?: boolean,
+  blockId?: IBlock['uuid'],
+}>(), {
+  isEditable: true,
+  blockId: undefined,
+})
 
-@Component({})
-export class FirstBlockEditorButton extends mixins(Lang) {
-  @Prop({default: true}) readonly isEditable!: boolean
+const flowStore = useFlowStore()
 
-  @Prop() readonly blockId!: IBlock['uuid']
+const isStartBlock = computed(() => props.blockId === flowStore.activeFlow!.first_block_id)
 
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-
-  // @ts-ignore
-  setStartBlock(event: any): void {
-    this.flow_setFirstBlockId({
-      flowId: this.activeFlow.uuid,
-      blockId: this.blockId,
-    })
-  }
-
-  get isStartBlock(): boolean {
-    return this.blockId === this.activeFlow.first_block_id
-  }
-  @flowVuexNamespace.Mutation flow_setFirstBlockId!: ({flowId, blockId}: { flowId: IFlow['uuid'], blockId: IBlock['uuid'] }) => void
+function setStartBlock(_event: MouseEvent): void {
+  flowStore.flow_setFirstBlockId({
+    flowId: flowStore.activeFlow!.uuid,
+    blockId: props.blockId!,
+  })
 }
-
-export default FirstBlockEditorButton
 </script>

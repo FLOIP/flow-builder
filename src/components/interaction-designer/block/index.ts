@@ -1,4 +1,5 @@
-export * from './Block.vue'
+export {default as Block} from './Block.vue'
 export {default as BlockExit} from './BlockExit.vue'
-export * from './BlockToolbar.vue'
+export {default as BlockToolbar} from './BlockToolbar.vue'
 export {default as BlockTitle} from './BlockTitle.vue'
+export {BLOCK_RESET_CONNECTIONS} from './Block.vue'

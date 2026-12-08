@@ -3,10 +3,10 @@
     <div
       v-if="hasProgress"
       class="upload-monitor-progress">
-      <h6>{{ 'flow-builder.uploading' | trans }}&hellip; {{ upload.file.name }}</h6>
+      <h6>{{ trans('flow-builder.uploading') }}&hellip; {{ upload!.file.name }}</h6>
 
       <div class="progress">
-        <b-progress
+        <FbProgress
           :value="progress * 1"
           show-value
           animated
@@ -17,72 +17,43 @@
     <p
       v-if="isFailure"
       class="text-danger small">
-      {{ 'flow-builder.error-uploading-file-try-again' | trans }}
+      {{ trans('flow-builder.error-uploading-file-try-again') }}
       <span
-        v-if="upload.message"
-        class="details">({{ upload.message }})</span>
+        v-if="upload!.message"
+        class="details">({{ upload!.message }})</span>
     </p>
 
     <slot v-if="!hasProgress" />
   </div>
 </template>
 
-<script lang="ts">
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {get} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import {namespace} from 'vuex-class'
-import {BProgress} from 'bootstrap-vue'
-import multimediaUpload, {Statuses as UploadStatuses} from '@/store/trees/multimediaUpload'
-
-const multimediaUploadNamespace = namespace('multimediaUpload')
+import {FbProgress} from '@/components/ui'
+import {trans} from '@/lib/filters/lang'
+import {Statuses as UploadStatuses, useMultimediaUploadStore} from '@/store/trees/multimediaUpload'
 
 type Upload = {
   progress: number,
-  status: Map<string, number>,
+  status: number,
+  file: {name: string},
+  message?: string | null,
 }
 
-@Component({
-  components: {
-    BProgress,
-  },
-})
-export class UploadMonitor extends mixins(Lang) {
-  @Prop({type: String, required: true}) readonly uploadKey!: string
+const props = defineProps<{uploadKey: string}>()
 
-  @multimediaUploadNamespace.State uploadsById!: Record<string, Upload>
-  @multimediaUploadNamespace.State uploadIdsByKey!: Record<string, string>
+const multimediaUpload = useMultimediaUploadStore()
 
-  get upload(): Upload | null {
-    return this.uploadsById[this.uploadIdsByKey[this.uploadKey]] ?? null
-  }
+const upload = computed<Upload | null>(() => multimediaUpload.uploadsById[multimediaUpload.uploadIdsByKey[props.uploadKey]] ?? null)
 
-  get hasProgress(): boolean {
-    return this.upload !== null
-      && this.upload.status !== UploadStatuses.SUCCESS
-      && this.upload.status !== UploadStatuses.FAILURE
-  }
+const hasProgress = computed(() => upload.value !== null
+  && upload.value.status !== UploadStatuses.SUCCESS
+  && upload.value.status !== UploadStatuses.FAILURE)
 
-  get isFailure(): boolean {
-    return this.upload !== null && this.upload.status === UploadStatuses.FAILURE
-  }
+const isFailure = computed(() => upload.value !== null && upload.value.status === UploadStatuses.FAILURE)
 
-  get progress(): number {
-    return get(this.upload, 'progress', 0) * 100
-  }
-
-  created(): void {
-    const $store = this.$store
-    const moduleName = 'multimediaUpload'
-
-    if (!$store.hasModule(moduleName)) {
-      $store.registerModule(moduleName, multimediaUpload)
-    }
-  }
-}
-
-export default UploadMonitor
+const progress = computed<number>(() => get(upload.value, 'progress', 0) * 100)
 </script>
 
 <style lang="scss">

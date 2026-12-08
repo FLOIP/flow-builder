@@ -6,7 +6,7 @@
       class="alert alert-primary mb-0 d-flex py-sm-2 px-3"
       role="alert">
       <div class="mr-3">
-        {{ 'flow-builder.selected-x-blocks' | trans({x: countSelectedBlocks}) }}.
+        {{ trans('flow-builder.selected-x-blocks', {x: countSelectedBlocks}) }}.
       </div>
 
       <!--Main multiselect actions-->
@@ -16,7 +16,7 @@
           data-cy="builder-toolbar--delete-x-block--btn"
           @click="deleting = true">
           <font-awesome-icon :icon="['far', 'trash-alt']" />
-          {{ 'flow-builder.delete' | trans }}
+          {{ trans('flow-builder.delete') }}
         </button>
 
         <button
@@ -24,74 +24,65 @@
           data-cy="builder-toolbar--duplicate-x-block--btn"
           @click.prevent="handleMultipleDuplicate">
           <font-awesome-icon :icon="['fac', 'copy']" />
-          {{ 'flow-builder.duplicate' | trans }}
+          {{ trans('flow-builder.duplicate') }}
         </button>
 
         <button
           class="btn btn-outline-dark btn-sm ml-4"
-          @click="flow_clearMultiSelection">
-          {{ 'flow-builder.clear-selection' | trans }}
+          @click="flow.flow_clearMultiSelection()">
+          {{ trans('flow-builder.clear-selection') }}
         </button>
       </div>
 
       <!--Delete confirmation-->
       <div v-if="deleting">
-        <b class="mr-3">{{ 'flow-builder.confirmation-for-delete-selection' | trans }}</b>
+        <b class="mr-3">{{ trans('flow-builder.confirmation-for-delete-selection') }}</b>
 
         <button
           class="btn btn-outline-dark btn-sm mr-2"
           @click="deleting = false">
-          {{ 'flow-builder.no-cancel' | trans }}
+          {{ trans('flow-builder.no-cancel') }}
         </button>
 
         <button
           class="btn btn-danger btn-sm mr-2"
           data-cy="builder-toolbar--confirm-delete-x-block--btn"
           @click="confirmMultipleDeletion">
-          {{ 'flow-builder.yes-delete' | trans }}
+          {{ trans('flow-builder.yes-delete') }}
         </button>
       </div>
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import Lang from '@/lib/filters/lang'
-import Component, {mixins} from 'vue-class-component'
-import {namespace} from 'vuex-class'
-import {IBlock} from '@floip/flow-runner'
+<script setup lang="ts">
+import {computed, onUpdated, ref} from 'vue'
 import {size} from 'lodash'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
-const undoRedoVuexNamespace = namespace('undoRedo')
+const emit = defineEmits<{
+  updated: [],
+  'after-multiple-block-duplicate': [payload: {duplicateBlockUuids: string[]}],
+}>()
 
-@Component({})
-export class SelectionBanner extends mixins(Lang) {
-  deleting = false
+const flow = useFlowStore()
+const deleting = ref(false)
 
-  updated(): void {
-    this.$emit('updated')
-  }
+onUpdated(() => {
+  emit('updated')
+})
 
-  get countSelectedBlocks(): number {
-    return size(this.selectedBlocks)
-  }
+const countSelectedBlocks = computed<number>(() => size(flow.selectedBlocks))
 
-  async confirmMultipleDeletion(): Promise<void> {
-    await this.flow_removeAllSelectedBlocks()
-    this.deleting = false
-  }
-
-  async handleMultipleDuplicate(): Promise<void> {
-    const duplicateBlockUuids = await this.flow_duplicateAllSelectedBlocks()
-    await this.flow_clearMultiSelection()
-    this.$emit('after-multiple-block-duplicate', {duplicateBlockUuids})
-  }
-
-  @flowVuexNamespace.State selectedBlocks!: IBlock['uuid'][]
-  @flowVuexNamespace.Action flow_clearMultiSelection!: () => Promise<void>
-  @flowVuexNamespace.Action flow_removeAllSelectedBlocks!: () => Promise<void>
-  @flowVuexNamespace.Action flow_duplicateAllSelectedBlocks!: () => Promise<string[]>
+async function confirmMultipleDeletion(): Promise<void> {
+  await flow.flow_removeAllSelectedBlocks()
+  deleting.value = false
 }
-export default SelectionBanner
+
+async function handleMultipleDuplicate(): Promise<void> {
+  const duplicateBlockUuids = await flow.flow_duplicateAllSelectedBlocks()
+  await flow.flow_clearMultiSelection()
+  emit('after-multiple-block-duplicate', {duplicateBlockUuids})
+}
 </script>

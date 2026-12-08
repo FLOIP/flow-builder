@@ -1,10 +1,11 @@
-import {IBlock, IFlow, IResource} from '@floip/flow-runner'
-import {ActionTree, GetterTree, Module, MutationTree} from 'vuex'
-// todo: create factory with generics so that IRootState is DI'd
-import {IRootState} from '..'
+import {IBlock, IContext, IFlow} from '@floip/flow-runner'
+import {defineStore} from 'pinia'
 import {actions as blockActions, getters as blockGetters, mutations as blockMutations} from './block'
 import {actions as flowActions, getters as flowGetters, mutations as flowMutations, stateFactory} from './flow'
 import {actions as resourceActions, getters as resourceGetters, mutations as resourceMutations} from './resource'
+
+/** The container shape the store reads and persists: an `IContext` plus the builder's own flags. */
+export type IFlowContainer = IContext & {isCreated: boolean, specification_version: string}
 
 export interface IFlowsState {
   //Created is *not* the same as persisted. It does not guarantee the current state is saved to the server. Only that the currently active flow in the container was persisted - the persistFlow route was called with the container and the active flow uuid and the route response did not have an error status code
@@ -23,30 +24,43 @@ export interface IFlowsState {
   selectedBlocks: IBlock['uuid'][],
 }
 
-export const getters: GetterTree<IFlowsState, IRootState> = {
+/**
+ * `this` inside the flow store's getters and actions. Typed loosely because the store's own type
+ * cannot be inferred while it is being defined.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type FlowStoreContext = IFlowsState & {$state: IFlowsState} & Record<string, any>
+
+export const getters = {
   ...flowGetters,
   ...blockGetters,
   ...resourceGetters,
 }
 
-export const mutations: MutationTree<IFlowsState> = {
+export const mutations = {
   ...flowMutations,
   ...blockMutations,
   ...resourceMutations,
 }
 
-export const actions: ActionTree<IFlowsState, IRootState> = {
+export const actions = {
   ...flowActions,
   ...blockActions,
   ...resourceActions,
 }
 
-export const store: Module<IFlowsState, IRootState> = {
-  namespaced: true,
+/** Names of the former Vuex mutations; a call to one of these schedules an undo/redo snapshot. */
+export const FLOW_MUTATION_NAMES: ReadonlySet<string> = new Set(Object.keys(mutations))
+
+export const useFlowStore = defineStore('flow', {
   state: stateFactory,
   getters,
-  mutations,
-  actions,
-}
+  actions: {
+    ...mutations,
+    ...actions,
+  },
+})
 
-export default store
+export type FlowStore = ReturnType<typeof useFlowStore>
+
+export default useFlowStore

@@ -20,15 +20,15 @@
           <div class="btn-toolbar">
             <h4
               v-if="hasToolbarFlowTitle"
-              v-b-tooltip.hover="activeFlow.label"
+              v-tooltip.hover="activeFlow.label"
               class="text-primary mr-4 mb-0 flow-label">
               {{ activeFlow.label }}
             </h4>
             <div>
               <router-link
                 v-if="hasToolbarHomeButton"
-                v-b-tooltip.hover="trans('flow-builder.home')"
-                :to="route('flows.home')"
+                v-tooltip.hover="trans('flow-builder.home')"
+                :to="route('flows.home')!"
                 class="mr-2">
                 <font-awesome-icon
                   :icon="['fac', 'home']"
@@ -36,7 +36,7 @@
               </router-link>
               <router-link
                 v-if="hasToolbarNewFlowButton"
-                :to="route('flows.newFlow')"
+                :to="route('flows.newFlow')!"
                 class="btn btn-primary btn-sm mr-2">
                 {{ trans('flow-builder.new-flow') }}
               </router-link>
@@ -48,17 +48,19 @@
                 "
                 data-cy="builder-toolbar--flow-details--btn"
                 @click="showOrHideEditFlowModal">
-                {{ 'flow-builder.flow-details' | trans }}
+                {{ trans('flow-builder.flow-details') }}
               </button>
-              <b-modal
+              <FbModal
                 ref="edit-flow-modal"
                 data-cy="flow-editor--modal"
                 ok-only
-                :ok-title="'flow-builder.done' | trans"
-                @ok="showOrHideEditFlowModal">
-                <template slot="modal-header">
+                :ok-title="trans('flow-builder.done')"
+                @ok="showOrHideEditFlowModal"
+                @shown="handleEditFlowModalShown"
+                @hidden="handleEditFlowModalHidden">
+                <template #modal-header>
                   <h2 class="mb-0">
-                    {{ 'flow-builder.flow-details' | trans }}
+                    {{ trans('flow-builder.flow-details') }}
                   </h2>
                   <button
                     type="button"
@@ -73,7 +75,7 @@
                   :flow="activeFlow"
                   :did-user-submit="true"
                   flow-header="" />
-              </b-modal>
+              </FbModal>
 
               <div class="vertical-divider" />
 
@@ -81,20 +83,30 @@
                 v-if="isResourceViewerEnabled"
                 class="btn-group">
                 <router-link
-                  :class="{active: isBuilderCanvasEnabled, disabled: isTreeSaving}"
+                  v-slot="{href}"
                   :to="treeUrl"
-                  class="btn btn-outline-primary btn-sm"
-                  data-cy="builder-toolbar--builder-view--btn"
-                  @click.native.prevent="handleFlowViewMenu">
-                  {{ trans('flow-builder.flow-view') }}
+                  custom>
+                  <a
+                    :href="href"
+                    :class="{active: isBuilderCanvasEnabled, disabled: isTreeSaving}"
+                    class="btn btn-outline-primary btn-sm"
+                    data-cy="builder-toolbar--builder-view--btn"
+                    @click.prevent="handleFlowViewMenu">
+                    {{ trans('flow-builder.flow-view') }}
+                  </a>
                 </router-link>
                 <router-link
+                  v-slot="{href}"
                   :to="resourceUrl"
-                  class="btn btn-outline-primary btn-sm"
-                  :class="{active: isResourceViewerCanvasEnabled, disabled: isTreeSaving}"
-                  data-cy="builder-toolbar--resource-view--btn"
-                  @click.native.prevent="handleResourceViewMenu">
-                  {{ trans('flow-builder.resource-view') }}
+                  custom>
+                  <a
+                    :href="href"
+                    class="btn btn-outline-primary btn-sm"
+                    :class="{active: isResourceViewerCanvasEnabled, disabled: isTreeSaving}"
+                    data-cy="builder-toolbar--resource-view--btn"
+                    @click.prevent="handleResourceViewMenu">
+                    {{ trans('flow-builder.resource-view') }}
+                  </a>
                 </router-link>
               </div>
 
@@ -102,26 +114,34 @@
                 v-if="!ui.isEditableLocked && !isResourceViewerCanvasEnabled"
                 class="btn-group ml-3">
                 <router-link
-                  v-b-tooltip.hover="trans('flow-builder.click-to-toggle-editing')"
+                  v-slot="{href}"
                   :to="viewModeUrl"
-                  event=""
-                  class="btn btn-outline-primary btn-sm"
-                  :class="{active: !isEditable, disabled: isTreeSaving}"
-                  :aria-disabled="isTreeSaving"
-                  :tabindex="isTreeSaving ? -1 : undefined"
-                  @click.native.prevent="handlePersistFlow(viewModeUrl)">
-                  {{ trans('flow-builder.view-mode') }}
+                  custom>
+                  <a
+                    v-tooltip.hover="trans('flow-builder.click-to-toggle-editing')"
+                    :href="href"
+                    class="btn btn-outline-primary btn-sm"
+                    :class="{active: !isEditable, disabled: isTreeSaving}"
+                    :aria-disabled="isTreeSaving"
+                    :tabindex="isTreeSaving ? -1 : undefined"
+                    @click.prevent="handlePersistFlow(viewModeUrl)">
+                    {{ trans('flow-builder.view-mode') }}
+                  </a>
                 </router-link>
                 <router-link
-                  v-b-tooltip.hover="trans('flow-builder.click-to-toggle-editing')"
+                  v-slot="{href}"
                   :to="editModeUrl"
-                  event=""
-                  class="btn btn-outline-primary btn-sm"
-                  :class="{active: isEditable, disabled: isTreeSaving}"
-                  :aria-disabled="isTreeSaving"
-                  :tabindex="isTreeSaving ? -1 : undefined"
-                  @click.native.prevent="handlePersistFlow(editModeUrl)">
-                  {{ trans('flow-builder.edit-mode') }}
+                  custom>
+                  <a
+                    v-tooltip.hover="trans('flow-builder.click-to-toggle-editing')"
+                    :href="href"
+                    class="btn btn-outline-primary btn-sm"
+                    :class="{active: isEditable, disabled: isTreeSaving}"
+                    :aria-disabled="isTreeSaving"
+                    :tabindex="isTreeSaving ? -1 : undefined"
+                    @click.prevent="handlePersistFlow(editModeUrl)">
+                    {{ trans('flow-builder.edit-mode') }}
+                  </a>
                 </router-link>
               </div>
 
@@ -188,18 +208,18 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
-                <span class="nav-link-text">{{ 'flow-builder.content' | trans }}</span>
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
+                <span class="nav-link-text">{{ trans('flow-builder.content') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
-                <template v-for="(classDetails, className) in blockClassesForContentCategory">
+                <template
+                  v-for="(classDetails, className) in blockClassesForContentCategory"
+                  :key="className">
                   <div
                     v-if="shouldDisplayDividerBefore(blockClassesForContentCategory, className)"
-                    :key="`${className}divider`"
                     class="dropdown-divider" />
                   <a
                     v-if="isBlockAvailableByBlockClass[className]"
-                    :key="className + 'item'"
                     href="#"
                     class="dropdown-item"
                     :data-block-type="className"
@@ -223,18 +243,18 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
-                <span class="nav-link-text">{{ 'flow-builder.contact' | trans }}</span>
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
+                <span class="nav-link-text">{{ trans('flow-builder.contact') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
-                <template v-for="(classDetails, className) in blockClassesForContactCategory">
+                <template
+                  v-for="(classDetails, className) in blockClassesForContactCategory"
+                  :key="className">
                   <div
                     v-if="shouldDisplayDividerBefore(blockClassesForContactCategory, className)"
-                    :key="`${className}divider`"
                     class="dropdown-divider" />
                   <a
                     v-if="isBlockAvailableByBlockClass[className]"
-                    :key="className + 'item'"
                     href="#"
                     class="dropdown-item"
                     :data-block-type="className"
@@ -259,7 +279,7 @@
                   href="#"
                   data-cy="blocks--menu-item"
                   @click.prevent="handleAddBlockByTypeSelected(classDetails)">
-                  {{ 'flow-builder.branching' | trans }}
+                  {{ trans('flow-builder.branching') }}
                 </a>
               </li>
               <li
@@ -273,18 +293,18 @@
                   role="button"
                   aria-haspopup="true"
                   aria-expanded="false"
-                  @mouseover="openDropdownMenu($event.target)">
-                  <span class="nav-link-text">{{ 'flow-builder.branching' | trans }}</span>
+                  @mouseover="openDropdownMenu($event.target as HTMLElement)">
+                  <span class="nav-link-text">{{ trans('flow-builder.branching') }}</span>
                 </a>
                 <div class="dropdown-menu mt-0">
-                  <template v-for="(classDetails, className) in blockClassesForBranchingCategory">
+                  <template
+                    v-for="(classDetails, className) in blockClassesForBranchingCategory"
+                    :key="className">
                     <div
                       v-if="shouldDisplayDividerBefore(blockClassesForBranchingCategory, className)"
-                      :key="`${className}divider`"
                       class="dropdown-divider" />
                     <a
                       v-if="isBlockAvailableByBlockClass[className]"
-                      :key="className + 'item'"
                       href="#"
                       class="dropdown-item"
                       :data-block-type="className"
@@ -309,18 +329,18 @@
                 role="button"
                 aria-haspopup="true"
                 aria-expanded="false"
-                @mouseover="openDropdownMenu($event.target)">
-                <span class="nav-link-text">{{ 'flow-builder.advanced' | trans }}</span>
+                @mouseover="openDropdownMenu($event.target as HTMLElement)">
+                <span class="nav-link-text">{{ trans('flow-builder.advanced') }}</span>
               </a>
               <div class="dropdown-menu mt-0">
-                <template v-for="(classDetails, className) in blockClassesForDeveloperCategory">
+                <template
+                  v-for="(classDetails, className) in blockClassesForDeveloperCategory"
+                  :key="className">
                   <div
                     v-if="shouldDisplayDividerBefore(blockClassesForDeveloperCategory, className)"
-                    :key="`${className}divider`"
                     class="dropdown-divider" />
                   <a
                     v-if="isBlockAvailableByBlockClass[className]"
-                    :key="className + 'item'"
                     href="#"
                     class="dropdown-item"
                     :data-block-type="className"
@@ -343,380 +363,284 @@
       <selection-banner
         v-if="isEditable"
         @updated="handleHeightChangeFromDOM"
-        @after-multiple-block-duplicate="(...args) => $emit('after-multiple-block-duplicate', ...args)" />
+        @after-multiple-block-duplicate="(payload: {duplicateBlockUuids: string[]}) => emit('after-multiple-block-duplicate', payload)" />
       <error-notifications @updated="handleHeightChangeFromDOM" />
       <block-editor v-if="isBlockEditorOpen" />
     </div>
   </div>
 </template>
-<script lang="ts">
-import {BModal, BootstrapVue, BTooltip} from 'bootstrap-vue'
-import Vue from 'vue'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import {identity, isEmpty, isNil, pickBy as _pickBy, reduce, omit} from 'lodash'
-import flow from 'lodash/fp/flow'
+<script setup lang="ts">
+import {computed, onMounted, ref, useTemplateRef, watch} from 'vue'
+import {RouteLocationRaw, RouteMeta, useRoute, useRouter} from 'vue-router'
+import {identity, isEmpty, isNil, omit, pickBy as _pickBy, reduce} from 'lodash'
+import fpFlow from 'lodash/fp/flow'
 import pickBy from 'lodash/fp/pickBy'
-import {computeBlockCanvasCoordinates} from '@/store/builder'
-import Component, {mixins} from 'vue-class-component'
-import {Action, Getter, Mutation, namespace, State} from 'vuex-class'
-import {IBlock, IContext, IFlow, IResource} from '@floip/flow-runner'
-import {RawLocation} from 'vue-router'
-import {Dictionary} from 'vue-router/types/router'
-import {Watch} from 'vue-property-decorator'
-import {VuexUndoRedoPlugin} from '@/lib/plugins/vuex-undo-redo-plugin'
-import undoRedoModule from '@/store/undoRedo'
+import {IBlock} from '@floip/flow-runner'
+import {FbModal} from '@/components/ui'
+import type {ModalHandle} from '@/components/ui/modal'
+import {trans} from '@/lib/filters/lang'
+import {useRoutes} from '@/lib/mixins/Routes'
+import {subscribeUndoRedo} from '@/lib/plugins/undo-redo-subscription'
+import {computeBlockCanvasCoordinates, useBuilderStore} from '@/store/builder'
+import {useFlowStore} from '@/store/flow'
+import {useClipboardStore} from '@/store/clipboard'
+import {useTreesStore} from '@/store/trees/trees'
 
-Vue.use(BootstrapVue)
-Vue.component('BTooltip', BTooltip)
+const emit = defineEmits<{
+  'after-multiple-block-duplicate': [payload: {duplicateBlockUuids: string[]}],
+  'height-updated': [height: number],
+}>()
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
-const clipboardVuexNamespace = namespace('clipboard')
-const validationVuexNamespace = namespace('validation')
-const undoRedoVuexNamespace = namespace('undoRedo')
+const trees = useTreesStore()
+const flowStore = useFlowStore()
+const builder = useBuilderStore()
+const clipboard = useClipboardStore()
+const currentRoute = useRoute()
+const router = useRouter()
+const {route} = useRoutes()
+const editFlowModal = useTemplateRef<ModalHandle>('edit-flow-modal')
+const builderToolbar = useTemplateRef<HTMLElement>('builder-toolbar')
 
-@Component({
-  components: {
-    BModal,
-  },
-})
-export class TreeBuilderToolbar extends mixins(Routes, Permissions, Lang) {
-  isExportVisible = false
-  height = 102
+const isExportVisible = ref(false)
+const height = ref(102)
 
-  created(): void {
-    const $store = this.$store
-    const moduleName = 'undoRedo'
+subscribeUndoRedo()
 
-    if (!$store.hasModule(moduleName)) {
-      $store.registerModule(moduleName, undoRedoModule)
-    }
+const ui = computed(() => trees.ui)
+const hasToolbarFlowTitle = computed<boolean>(() => trees.hasToolbarFlowTitle)
+const hasToolbarHomeButton = computed<boolean>(() => trees.hasToolbarHomeButton)
+const hasToolbarNewFlowButton = computed<boolean>(() => trees.hasToolbarNewFlowButton)
+const hasToolbarExportButton = computed<boolean>(() => trees.hasToolbarExportButton)
+const isTreeSaving = computed<boolean>(() => trees.isTreeSaving)
+const isBlockAvailableByBlockClass = computed(() => trees.isBlockAvailableByBlockClass)
+const isFeatureTreeSaveEnabled = computed(() => trees.isFeatureTreeSaveEnabled)
+const isFeatureSimulatorEnabled = computed(() => trees.isFeatureSimulatorEnabled)
+const isResourceViewerEnabled = computed(() => trees.isResourceViewerEnabled)
 
-    VuexUndoRedoPlugin(this.$store)
-  }
+const activeFlow = computed(() => flowStore.activeFlow!)
+const hasOfflineMode = computed(() => flowStore.hasOfflineMode)
 
-  async mounted(): Promise<void> {
-    const routeMeta = this.$route.meta ? this.$route.meta : {}
-    this.onMetaChanged(routeMeta)
+const isEditable = computed(() => builder.isEditable)
+const hasFlowChanges = computed(() => builder.hasFlowChanges)
+const activeMainComponent = computed(() => builder.activeMainComponent)
+const isBlockEditorOpen = computed(() => builder.isBlockEditorOpen)
+const isBuilderCanvasEnabled = computed(() => builder.isBuilderCanvasEnabled)
+const isResourceViewerCanvasEnabled = computed(() => builder.isResourceViewerCanvasEnabled)
 
-    const editFlowModal = this.$refs['edit-flow-modal'] as BModal | undefined
-    if (editFlowModal) {
-      editFlowModal.$on('shown', () => {
-        const routeMeta = this.$route.meta
-        if (!routeMeta || routeMeta.isFlowEditorShown !== true) {
-          this.$router.replace({
-            name: 'flow-details',
-          })
-        }
-      })
-      editFlowModal.$on('hidden', () => {
-        const routeMeta = this.$route.meta
-        if (routeMeta && routeMeta.isFlowEditorShown === true) {
-          this.$router.replace({
-            name: 'flow-canvas',
-          })
-        }
-      })
+function onMetaChanged(meta: RouteMeta): void {
+  if (editFlowModal.value) {
+    if (meta.isFlowEditorShown) {
+      editFlowModal.value.show()
     } else {
-      console.debug('Builder Toolbar', 'Unable to find the edit flow modal on mount - deep linking may not work')
+      editFlowModal.value.hide()
     }
   }
-
-  @Watch('$route.meta', {immediate: true, deep: true})
-  onMetaChanged(meta: {[key: string]: string}): void {
-    const editFlowModal = this.$refs['edit-flow-modal'] as BModal | undefined
-    if (editFlowModal) {
-      if (meta.isFlowEditorShown) {
-        editFlowModal.show()
-      } else {
-        editFlowModal.hide()
-      }
-    }
-  }
-
-  // Computed ####################
-
-  isEmpty(value?: unknown): boolean {
-    return isEmpty(value)
-  }
-
-  get flow(): string {
-    return JSON.stringify(
-      omit(this.activeFlowContainer, 'isCreated'),
-      null,
-      2,
-    )
-  }
-
-  get resourceUrl(): string {
-    return this.editTreeRoute({
-      component: 'resource-viewer',
-      mode: this.isEditable ? 'edit' : 'view',
-    })
-  }
-
-  get downloadAudioUrl(): string {
-    return this.editTreeRoute({
-      component: 'downloadaudio',
-    })
-  }
-
-  get treeUrl(): string {
-    return this.editTreeRoute({
-      component: 'builder',
-      mode: this.isEditable ? 'edit' : 'view',
-    })
-  }
-
-  @builderVuexNamespace.State activeMainComponent?: string
-
-  get editModeUrl(): string {
-    return this.editTreeRoute({
-      component: this.activeMainComponent,
-      mode: 'edit',
-    })
-  }
-
-  get saveButtonText(): string {
-    if (this.isTreeSaving) {
-      return this.trans('flow-builder.saving')
-    } else if (this.hasFlowChanges) {
-      return this.trans('flow-builder.save')
-    } else {
-      return this.trans('flow-builder.saved')
-    }
-  }
-
-  get isSavingDisabled(): boolean {
-    return this.isTreeSaving === true || !this.hasFlowChanges
-  }
-
-  get blockClassesForContentCategory(): any {
-    return flow(
-      pickBy((classDetails: { [key: string]: any }) => !this.hasClassDetail(classDetails, 'hidden_in_menu')),
-      pickBy((classDetails: { [key: string]: any }) => this.hasMenuCategory(classDetails, 1)),
-    )(this.ui.blockClasses)
-  }
-
-  get blockClassesForContactCategory(): any {
-    return flow(
-      pickBy((classDetails: { [key: string]: any }) => !this.hasClassDetail(classDetails, 'hidden_in_menu')),
-      pickBy((classDetails: { [key: string]: any }) => this.hasMenuCategory(classDetails, 2)),
-    )(this.ui.blockClasses)
-  }
-
-  get blockClassesForBranchingCategory(): any {
-    return flow(
-      pickBy((classDetails: { [key: string]: any }) => !this.hasClassDetail(classDetails, 'hidden_in_menu')),
-      pickBy((classDetails: { [key: string]: any }) => this.hasMenuCategory(classDetails, 3) || this.hasClassDetail(classDetails, 'branchingMenu')),
-    )(this.ui.blockClasses)
-  }
-
-  get blockClassesForDeveloperCategory(): any {
-    return flow(
-      pickBy((classDetails: { [key: string]: any }) => !this.hasClassDetail(classDetails, 'hidden_in_menu')),
-      pickBy((classDetails: { [key: string]: any }) => this.hasMenuCategory(classDetails, 5)),
-    )(this.ui.blockClasses)
-  }
-
-  get canViewResultsTotals(): boolean {
-    return (this.can('view-result-totals') && this.isFeatureViewResultsEnabled)
-  }
-
-  get hasSimulator(): boolean {
-    return this.hasOfflineMode === true && this.isFeatureSimulatorEnabled === true
-  }
-
-  // Methods #####################
-
-  async handleAddBlockByTypeSelected({type}: { type: IBlock['type'] }): Promise<void> {
-    const {uuid: blockId} = await this.flow_addBlankBlockByType({
-      type,
-      ui_metadata: {
-        canvas_coordinates: computeBlockCanvasCoordinates(this.activeBlock),
-      },
-    })
-    this.activateBlock({blockId})
-    await this.$router.push({
-      name: 'block-selected-details',
-      params: {blockId},
-    })
-  }
-
-  async handlePersistFlow(route: RawLocation): Promise<void> {
-    //TODO - hook into validation system when we have it - block the logic here if invalid.
-
-    // Handle redundant navigation
-    if (this.$route.path === route) {
-      return
-    }
-
-    //If we aren't in edit mode there should be nothing to persist
-    if (this.isEditable) {
-      const flowContainer = await this.persistFlowAndHandleUiState()
-      if (!flowContainer) {
-        //TODO - hook into showing validation errors design when we have it
-        //This won't show normal validation errors as the frontend should have caught them. We'll use this to show server errors.
-      }
-    }
-    if (route) {
-      await this.$router.push(route)
-    }
-  }
-  showOrHideEditFlowModal(): void {
-    const editFlowModal: any = this.$refs['edit-flow-modal']
-    if (editFlowModal) {
-      editFlowModal.toggle()
-    }
-  }
-  openDropdownMenu(targetElement: HTMLElement): void {
-    if (!targetElement.hasAttribute('aria-expanded')) {
-      return
-    }
-
-    if (targetElement.getAttribute('aria-expanded') === 'true') {
-      return
-    }
-
-    targetElement.click()
-  }
-
-  toggleExportVisibility(): void {
-    this.isExportVisible = !this.isExportVisible
-  }
-
-  editTreeRoute({component = null, mode = null}: { component?: any, mode?: string | null } = {}): string {
-    const context = this.removeNilValues({
-      flowId: this.activeFlow?.uuid,
-      component,
-      mode,
-    })
-    return this.route('flows.editFlow', context)
-  }
-
-  hasClassDetail(classDetails: { [key: string]: any }, attribute: string): boolean {
-    return !isNil(classDetails[attribute]) && classDetails[attribute]
-  }
-
-  hasMenuCategory(classDetails: { [key: string]: any }, category: number): boolean {
-    return this.hasClassDetail(classDetails, 'menu_category') && classDetails.menu_category === category
-  }
-
-  translateTreeClassName(className: string): string {
-    return this.trans(`flow-builder.${className}`)
-  }
-
-  shouldDisplayDividerBefore(blockClasses: { [key: string]: any }, className: string): string {
-    const shouldShowDividerBeforeBlock = _pickBy(
-      blockClasses,
-      (classDetails) => this.hasClassDetail(classDetails, 'divider_before'),
-    )[className]
-    return shouldShowDividerBeforeBlock && this.isBlockAvailableByBlockClass[className]
-  }
-
-  // handleResourceViewerSelected(): void {
-  //   this.$el.scrollIntoView(true)
-  // }
-
-  // This could be extracted to a helper mixin of some sort so it can be used in other places
-  removeNilValues(obj: any): Dictionary<unknown> {
-    return _pickBy(obj, identity)
-  }
-
-  /**
-   * We have to make sure this is called using $nextTick() because we play with DOM
-   */
-  handleHeightChangeFromDOM(): void {
-    const elementRef = this.$refs['builder-toolbar'] as Element
-    if (!elementRef) {
-      console.debug('Interaction Designer', 'Unable to find DOM element corresponding to builder-toolbar')
-    }
-
-    const height = reduce(
-      elementRef.childNodes,
-      (sum, child) => sum + (child as HTMLElement).offsetHeight,
-      0,
-)
-
-    if (height > 0) {
-      this.height = height
-      this.$emit('height-updated', this.height)
-    }
-  }
-
-  handleFlowViewMenu(): void {
-    this.handlePersistFlow(this.treeUrl)
-  }
-
-  handleResourceViewMenu(): void {
-    this.handlePersistFlow(this.resourceUrl)
-    // scroll back to the top left in case the window has scroll bars from the builder-canvas
-    window.scrollTo(0, 0)
-  }
-
-  // ########### VUEX ###############
-  @State(({trees: {tree}}) => tree) tree!: any
-  @State(({trees: {ui}}) => ui) ui!: any
-  @Getter hasToolbarFlowTitle!: boolean
-  @Getter hasToolbarHomeButton!: boolean
-  @Getter hasToolbarNewFlowButton!: boolean
-  @Getter hasToolbarExportButton!: boolean
-  @Getter isTreeSaving!: boolean
-  @Getter isBlockAvailableByBlockClass?: any
-  @Getter hasChanges!: boolean
-  @Getter isTreeValid!: boolean
-  @Getter selectedBlock?: IBlock
-  @Getter isFeatureTreeSaveEnabled?: boolean
-  @Getter isFeatureTreeSendEnabled?: boolean
-  @Getter isFeatureTreeDuplicateEnabled?: boolean
-  @Getter isFeatureViewResultsEnabled?: boolean
-  @Getter isFeatureSimulatorEnabled?: boolean
-  @Getter isFeatureUpdateInteractionTotalsEnabled?: boolean
-  @Getter isResourceViewerEnabled?: boolean
-  @Mutation setTreeSaving!: (isSaving: boolean) => void
-  @Action attemptSaveTree!: void
-
-  // Flow
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-  @flowVuexNamespace.Getter activeFlowContainer?: IContext
-  @flowVuexNamespace.Getter hasOfflineMode?: boolean
-  @flowVuexNamespace.Getter isActiveFlowValid?: boolean
-  @flowVuexNamespace.State flows?: IFlow[]
-  @flowVuexNamespace.State resources?: IResource[]
-  @flowVuexNamespace.Action flow_removeBlock!: ({flowId, blockId}: { flowId?: string, blockId?: IBlock['uuid'] }) => void
-  @flowVuexNamespace.Action flow_addBlankBlockByType!: ({type, ...props}: Partial<IBlock>) => Promise<IBlock>
-  @flowVuexNamespace.Action flow_duplicateBlock!: ({
-    flowId,
-    blockId,
-  }: { flowId?: string, blockId?: IBlock['uuid'] }) => Promise<IBlock>
-
-  // Builder
-  @builderVuexNamespace.Getter isEditable!: boolean
-  @builderVuexNamespace.Getter hasFlowChanges!: boolean
-  @builderVuexNamespace.State activeBlockId?: IBlock['uuid']
-  @builderVuexNamespace.State isBlockEditorOpen!: boolean
-
-  get viewModeUrl(): string {
-    return this.editTreeRoute({
-      component: this.activeMainComponent,
-      mode: 'view',
-    })
-  }
-  @builderVuexNamespace.Getter activeBlock?: IBlock
-  @builderVuexNamespace.Getter isBuilderCanvasEnabled!: boolean
-  @builderVuexNamespace.Getter isResourceViewerCanvasEnabled!: boolean
-  @builderVuexNamespace.Mutation activateBlock!: ({blockId}: { blockId: IBlock['uuid'] | null}) => void
-  @builderVuexNamespace.Action persistFlowAndHandleUiState!: () => Promise<IContext | undefined>
-
-  // Clipboard
-  @clipboardVuexNamespace.Action setSimulatorActive!: (value: boolean) => void
-
-  @validationVuexNamespace.Action remove_block_validation!: ({blockId}: { blockId?: IBlock['uuid']}) => void
 }
 
-export default TreeBuilderToolbar
+watch(() => currentRoute.meta, onMetaChanged, {immediate: true, deep: true})
+
+onMounted(() => {
+  onMetaChanged(currentRoute.meta ?? {})
+  if (!editFlowModal.value) {
+    console.debug('Builder Toolbar', 'Unable to find the edit flow modal on mount - deep linking may not work')
+  }
+})
+
+function handleEditFlowModalShown(): void {
+  if (currentRoute.meta.isFlowEditorShown !== true) {
+    router.replace({
+      name: 'flow-details',
+    })
+  }
+}
+
+function handleEditFlowModalHidden(): void {
+  if (currentRoute.meta.isFlowEditorShown === true) {
+    router.replace({
+      name: 'flow-canvas',
+    })
+  }
+}
+
+const flow = computed<string>(() => JSON.stringify(
+  omit(flowStore.activeFlowContainer, 'isCreated'),
+  null,
+  2,
+))
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function removeNilValues(obj: any): Record<string, unknown> {
+  return _pickBy(obj, identity)
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function editTreeRoute({component = null, mode = null}: { component?: any, mode?: string | null } = {}): string {
+  const context = removeNilValues({
+    flowId: activeFlow.value?.uuid,
+    component,
+    mode,
+  })
+  return route('flows.editFlow', context) as string
+}
+
+const resourceUrl = computed(() => editTreeRoute({
+  component: 'resource-viewer',
+  mode: isEditable.value ? 'edit' : 'view',
+}))
+
+const treeUrl = computed(() => editTreeRoute({
+  component: 'builder',
+  mode: isEditable.value ? 'edit' : 'view',
+}))
+
+const editModeUrl = computed(() => editTreeRoute({
+  component: activeMainComponent.value,
+  mode: 'edit',
+}))
+
+const viewModeUrl = computed(() => editTreeRoute({
+  component: activeMainComponent.value,
+  mode: 'view',
+}))
+
+const saveButtonText = computed<string>(() => {
+  if (isTreeSaving.value) {
+    return trans('flow-builder.saving')
+  } else if (hasFlowChanges.value) {
+    return trans('flow-builder.save')
+  } else {
+    return trans('flow-builder.saved')
+  }
+})
+
+const isSavingDisabled = computed(() => isTreeSaving.value === true || !hasFlowChanges.value)
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ClassDetails = { [key: string]: any }
+
+function hasClassDetail(classDetails: ClassDetails, attribute: string): boolean {
+  return !isNil(classDetails[attribute]) && classDetails[attribute]
+}
+
+function hasMenuCategory(classDetails: ClassDetails, category: number): boolean {
+  return hasClassDetail(classDetails, 'menu_category') && classDetails.menu_category === category
+}
+
+function blockClassesFor(isInCategory: (classDetails: ClassDetails) => boolean): ClassDetails {
+  return fpFlow(
+    pickBy((classDetails: ClassDetails) => !hasClassDetail(classDetails, 'hidden_in_menu')),
+    pickBy(isInCategory),
+  )(ui.value.blockClasses)
+}
+
+const blockClassesForContentCategory = computed(() => blockClassesFor((classDetails) => hasMenuCategory(classDetails, 1)))
+const blockClassesForContactCategory = computed(() => blockClassesFor((classDetails) => hasMenuCategory(classDetails, 2)))
+const blockClassesForBranchingCategory = computed(() => blockClassesFor(
+  (classDetails) => hasMenuCategory(classDetails, 3) || hasClassDetail(classDetails, 'branchingMenu'),
+))
+const blockClassesForDeveloperCategory = computed(() => blockClassesFor((classDetails) => hasMenuCategory(classDetails, 5)))
+
+const hasSimulator = computed(() => hasOfflineMode.value === true && isFeatureSimulatorEnabled.value === true)
+
+function setSimulatorActive(value: boolean): void {
+  clipboard.setSimulatorActive(value)
+}
+
+async function handleAddBlockByTypeSelected({type}: { type: IBlock['type'] }): Promise<void> {
+  const {uuid: blockId} = await flowStore.flow_addBlankBlockByType({
+    type,
+    ui_metadata: {
+      canvas_coordinates: computeBlockCanvasCoordinates(builder.activeBlock),
+    },
+  })
+  builder.activateBlock({blockId})
+  await router.push({
+    name: 'block-selected-details',
+    params: {blockId},
+  })
+}
+
+async function handlePersistFlow(targetRoute?: RouteLocationRaw): Promise<void> {
+  //TODO - hook into validation system when we have it - block the logic here if invalid.
+
+  // Handle redundant navigation
+  if (currentRoute.path === targetRoute) {
+    return
+  }
+
+  //If we aren't in edit mode there should be nothing to persist
+  if (isEditable.value) {
+    const flowContainer = await builder.persistFlowAndHandleUiState()
+    if (!flowContainer) {
+      //TODO - hook into showing validation errors design when we have it
+      //This won't show normal validation errors as the frontend should have caught them. We'll use this to show server errors.
+    }
+  }
+  if (targetRoute) {
+    await router.push(targetRoute)
+  }
+}
+
+function showOrHideEditFlowModal(): void {
+  editFlowModal.value?.toggle()
+}
+
+function openDropdownMenu(targetElement: HTMLElement): void {
+  if (!targetElement.hasAttribute('aria-expanded')) {
+    return
+  }
+
+  if (targetElement.getAttribute('aria-expanded') === 'true') {
+    return
+  }
+
+  targetElement.click()
+}
+
+function toggleExportVisibility(): void {
+  isExportVisible.value = !isExportVisible.value
+}
+
+function translateTreeClassName(className: string): string {
+  return trans(`flow-builder.${className}`)
+}
+
+function shouldDisplayDividerBefore(blockClasses: ClassDetails, className: string): string {
+  const shouldShowDividerBeforeBlock = _pickBy(
+    blockClasses,
+    (classDetails) => hasClassDetail(classDetails, 'divider_before'),
+  )[className]
+  return shouldShowDividerBeforeBlock && isBlockAvailableByBlockClass.value[className]
+}
+
+/** Call after the DOM has updated: it measures the rendered children. */
+function handleHeightChangeFromDOM(): void {
+  const elementRef = builderToolbar.value
+  if (!elementRef) {
+    console.debug('Interaction Designer', 'Unable to find DOM element corresponding to builder-toolbar')
+  }
+
+  const newHeight = reduce(
+    elementRef!.childNodes,
+    (sum, child) => sum + (child as HTMLElement).offsetHeight,
+    0,
+  )
+
+  if (newHeight > 0) {
+    height.value = newHeight
+    emit('height-updated', height.value)
+  }
+}
+
+function handleFlowViewMenu(): void {
+  handlePersistFlow(treeUrl.value)
+}
+
+function handleResourceViewMenu(): void {
+  handlePersistFlow(resourceUrl.value)
+  // scroll back to the top left in case the window has scroll bars from the builder-canvas
+  window.scrollTo(0, 0)
+}
 </script>
 
 <style lang="scss">

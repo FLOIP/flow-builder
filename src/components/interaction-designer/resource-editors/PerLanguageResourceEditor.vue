@@ -4,8 +4,8 @@
     class="per-language-resource-editor"
     data-cy="resource-editor">
     <div>
-      <b-tabs>
-        <b-tab
+      <FbTabs>
+        <FbTab
           v-for="({id: languageId, label: language, iso_639_3}) in languages"
           :key="languageId">
           <template #title>
@@ -17,41 +17,25 @@
             :block="block"
             :language-id="languageId"
             class="tab-content-style" />
-        </b-tab>
-      </b-tabs>
+        </FbTab>
+      </FbTabs>
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import Vue from 'vue'
-import {namespace} from 'vuex-class'
-import {IBlock, IFlow, ILanguage} from '@floip/flow-runner'
-import Lang from '@/lib/filters/lang'
-import Permissions from '@/lib/mixins/Permissions'
-import Routes from '@/lib/mixins/Routes'
-import FlowUploader from '@/lib/mixins/FlowUploader'
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import {TabsPlugin} from 'bootstrap-vue'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IBlock, ILanguage} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {FbTab, FbTabs} from '@/components/ui'
 import {orderLanguages} from '@/store/flow/flow'
+import {useFlowStore} from '@/store/flow'
 
-Vue.use(TabsPlugin)
+defineProps<{block: IBlock}>()
 
-const flowVuexNamespace = namespace('flow')
+const flow = useFlowStore()
 
-@Component({})
-export class PerLanguageResourceEditor extends mixins(FlowUploader, Permissions, Routes, Lang) {
-  @Prop({required: true}) block!: IBlock
-
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-
-  get languages(): ILanguage[] {
-    return orderLanguages(this.activeFlow.languages ?? [])
-  }
-}
-
-export default PerLanguageResourceEditor
+const languages = computed((): ILanguage[] => orderLanguages(flow.activeFlow!.languages ?? []))
 </script>
 
 <style scoped>

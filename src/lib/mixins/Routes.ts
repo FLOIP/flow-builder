@@ -1,7 +1,6 @@
-import Vue from 'vue'
+import {computed, ComputedRef} from 'vue'
 import {get, isEmpty} from 'lodash'
-import Component from 'vue-class-component'
-import {State} from 'vuex-class'
+import {useTreesStore} from '@/store/trees/trees'
 
 const PATH_PARAM_DISCOVERER = /(\/){(.*?)(\?)?}/g
 const raiseFor = (p: any) => {
@@ -44,11 +43,12 @@ export function routeFrom(routeKey: string, context: any, routes: any) {
   return interpolateRouteWith(context, get(routes, routeKey))
 }
 
-@Component
-export default class Routes extends Vue {
-  @State((s) => s.trees.ui.routes) routes: any
-
-  route(routeKey: string, context: any) {
-    return routeFrom(routeKey, context, this.routes)
+/** Replaces the `Routes` class mixin: route lookups against the configured `trees.ui.routes`. */
+export function useRoutes(): {routes: ComputedRef<any>, route: (routeKey: string, context?: any) => string | null} {
+  const trees = useTreesStore()
+  const routes = computed(() => trees.ui.routes)
+  return {
+    routes,
+    route: (routeKey: string, context?: any) => routeFrom(routeKey, context, routes.value),
   }
 }

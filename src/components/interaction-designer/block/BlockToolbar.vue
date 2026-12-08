@@ -1,29 +1,29 @@
 <template>
   <div class="block-toolbar d-flex justify-content-between">
     <div class="header-actions-left">
-      <template v-if="isEditable">
+      <template v-if="builder.isEditable">
         <!--Selection-->
         <font-awesome-icon
           v-if="isBlockSelected"
-          v-b-tooltip.hover="trans('flow-builder.deselect-block')"
+          v-tooltip.hover="trans('flow-builder.deselect-block')"
           :icon="['far', 'check-circle']"
           class="cursor-pointer text-info"
           data-cy="block-toolbar--deselect-block--btn"
-          @click.stop="isEditable && block_deselect({ blockId: block.uuid })" />
+          @click.stop="builder.isEditable && flow.block_deselect({ blockId: block.uuid })" />
         <font-awesome-icon
           v-if="!isBlockSelected"
-          v-b-tooltip.hover="trans('flow-builder.select-block')"
+          v-tooltip.hover="trans('flow-builder.select-block')"
           :icon="['far', 'circle']"
           class="cursor-pointer"
           data-cy="block-toolbar--select-block--btn"
-          @click.stop="isEditable && block_select({ blockId: block.uuid })" />
+          @click.stop="builder.isEditable && flow.block_select({ blockId: block.uuid })" />
       </template>
     </div>
     <div class="header-actions-right d-flex">
       <slot name="right" />
       <!--Delete-->
       <div
-        v-if="isEditable"
+        v-if="builder.isEditable"
         class="mr-1 ml-2">
         <div v-if="isDeleting">
           <button
@@ -44,7 +44,7 @@
         </div>
         <font-awesome-icon
           v-if="!isDeleting"
-          v-b-tooltip.hover="trans('flow-builder.tooltip-delete-block')"
+          v-tooltip.hover="trans('flow-builder.tooltip-delete-block')"
           :icon="['far', 'trash-alt']"
           :class="{
             'text-danger': !isWaitingForConnection && !isActivatedByConnection,
@@ -56,8 +56,8 @@
       <!--Duplicate-->
       <div class="mr-1 ml-2">
         <font-awesome-icon
-          v-if="isEditable"
-          v-b-tooltip.hover="trans('flow-builder.tooltip-duplicate-block')"
+          v-if="builder.isEditable"
+          v-tooltip.hover="trans('flow-builder.tooltip-duplicate-block')"
           :icon="['fac', 'copy']"
           class="cursor-pointer"
           data-cy="block-toolbar--duplicate--btn"
@@ -67,56 +67,55 @@
   </div>
 </template>
 
-<script lang="ts">
-
-import Component, {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {ref} from 'vue'
+import {useRouter} from 'vue-router'
 import {IBlock} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
+import {trans} from '@/lib/filters/lang'
+import {useBuilderStore} from '@/store/builder'
+import {useFlowStore} from '@/store/flow'
 
-const builderVuexNamespace = namespace('builder')
-const flowVuexNamespace = namespace('flow')
-const validationVuexNamespace = namespace('validation')
-const undoRedoVuexNamespace = namespace('undoRedo')
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  isBlockSelected?: boolean,
+  isEditorVisible?: boolean,
+  isWaitingForConnection?: boolean,
+  isActivatedByConnection?: boolean,
+}>(), {
+  isBlockSelected: undefined,
+  isEditorVisible: undefined,
+  isWaitingForConnection: undefined,
+  isActivatedByConnection: undefined,
+})
 
-@Component({})
-export class BlockToolbar extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
-  @Prop() readonly isBlockSelected!: boolean
-  @Prop() readonly isEditorVisible!: boolean
-  @Prop() readonly isWaitingForConnection!: boolean
-  @Prop() readonly isActivatedByConnection!: boolean
+const emit = defineEmits<{
+  'after-delete': [],
+  'after-block-duplicate': [payload: {duplicateBlockUuid: IBlock['uuid']}],
+}>()
 
-  isDeleting = false
+const builder = useBuilderStore()
+const flow = useFlowStore()
+const router = useRouter()
 
-  async handleDeleteBlock(): Promise<void> {
-    await this.block_deselect({blockId: this.block.uuid})
-    await this.flow_removeBlock({blockId: this.block.uuid})
-    this.isDeleting = false
-    this.$emit('after-delete')
-  }
+const isDeleting = ref(false)
 
-  async handleDuplicateBlock(): Promise<void> {
-    try {
-      const duplicatedBlock = await this.flow_duplicateBlock({blockId: this.block.uuid})
-      await this.$router.replace({
-        name: 'block-selected-details',
-        params: {blockId: duplicatedBlock.uuid},
-      })
-      this.$emit('after-block-duplicate', {duplicateBlockUuid: duplicatedBlock.uuid})
-    } catch (e) {
-      console.error('Failed to duplicate a block:', e)
-    }
-  }
-
-  @builderVuexNamespace.Getter isEditable !: boolean
-
-  @flowVuexNamespace.Action block_select!: ({blockId}: {blockId: IBlock['uuid']}) => Promise<void>
-  @flowVuexNamespace.Action block_deselect!: ({blockId}: {blockId: IBlock['uuid']}) => Promise<void>
-  @flowVuexNamespace.Action flow_removeBlock!: ({blockId}: {blockId: IBlock['uuid']}) => Promise<void>
-  @flowVuexNamespace.Action flow_duplicateBlock!: ({blockId}: {blockId: IBlock['uuid']}) => Promise<IBlock>
-
+async function handleDeleteBlock(): Promise<void> {
+  await flow.block_deselect({blockId: props.block.uuid})
+  await flow.flow_removeBlock({blockId: props.block.uuid})
+  isDeleting.value = false
+  emit('after-delete')
 }
-export default BlockToolbar
+
+async function handleDuplicateBlock(): Promise<void> {
+  try {
+    const duplicatedBlock = await flow.flow_duplicateBlock({blockId: props.block.uuid})
+    await router.replace({
+      name: 'block-selected-details',
+      params: {blockId: duplicatedBlock.uuid},
+    })
+    emit('after-block-duplicate', {duplicateBlockUuid: duplicatedBlock.uuid})
+  } catch (e) {
+    console.error('Failed to duplicate a block:', e)
+  }
+}
 </script>

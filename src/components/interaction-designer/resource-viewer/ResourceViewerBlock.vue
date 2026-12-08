@@ -14,7 +14,7 @@
           <simplified-name-editor
             :block="block"
             class="col-lg-3 col-sm-6 col-xs-12 p-0"
-            @change="$emit('change')" />
+            @change="emit('change')" />
           <div
             v-if="!hasContent"
             class="col-lg-3 col-sm-6 col-xs-12 pl-1 mb-3">
@@ -29,39 +29,30 @@
         <div v-if="hasContent">
           <per-mode-resource-editor
             :block="block"
-            @change="$emit('change')" />
+            @change="emit('change')" />
         </div>
       </fieldset>
     </div>
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IBlock} from '@floip/flow-runner'
-import {lang} from '@/lib/filters/lang'
-import {mapGetters} from 'vuex'
-import {PropType} from 'vue'
+import {trans} from '@/lib/filters/lang'
+import {useBuilderStore} from '@/store/builder'
 
-export default {
-  name: 'ResourceViewerBlock',
-  mixins: [lang],
-  props: {
-    block: {
-      required: true,
-      type: Object as PropType<IBlock>,
-    },
-  },
-  computed: {
-    ...mapGetters('flow', ['block_classesConfig']),
-    ...mapGetters('builder', ['isEditable']),
-    blockLabel() {
-      return this.block.label > '' ? this.block.label : lang.trans('flow-builder.untitled-block')
-    },
-    hasContent() {
-      return this.block.config.prompt !== undefined
-    },
-  },
-}
+const props = defineProps<{block: IBlock}>()
+
+const emit = defineEmits<{change: []}>()
+
+const builder = useBuilderStore()
+
+const isEditable = computed(() => builder.isEditable)
+
+const blockLabel = computed(() => (props.block.label! > '' ? props.block.label : trans('flow-builder.untitled-block')))
+
+const hasContent = computed(() => props.block.config.prompt !== undefined)
 </script>
 
 <style scoped>

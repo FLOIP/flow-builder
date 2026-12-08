@@ -8,35 +8,28 @@
         <numeric-editor
           v-model.number="timeout"
           :regex-numeric-filtering="'[0-9]'"
-          :label="'flow-builder.accuracy-timeout-in-seconds' | trans"
-          :placeholder="'flow-builder.enter-value' | trans"
+          :label="trans('flow-builder.accuracy-timeout-in-seconds')"
+          :placeholder="trans('flow-builder.enter-value')"
           :valid-state="isValid" />
       </div>
     </template>
   </validation-message>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import {get} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
 import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class TimeoutEditor extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly block!: IBlock
+const props = defineProps<{block: IBlock}>()
 
-  readonly defaultValue = 120
+const emit = defineEmits<{commitAccuracyTimeoutSecondsChange: [value: number]}>()
 
-  get timeout(): number {
-    return get(this.block, 'config.accuracy_timeout_seconds', this.defaultValue)
-  }
+const defaultValue = 120
 
-  set timeout(value: number) {
-    this.$emit('commitAccuracyTimeoutSecondsChange', value)
-  }
-}
-
-export default TimeoutEditor
+const timeout = computed<number>({
+  get: () => get(props.block, 'config.accuracy_timeout_seconds', defaultValue),
+  set: (value) => emit('commitAccuracyTimeoutSecondsChange', value),
+})
 </script>

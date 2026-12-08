@@ -23,24 +23,14 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import {ErrorObject} from 'ajv'
+import {trans} from '@/lib/filters/lang'
 
-import Lang from '@/lib/filters/lang'
-
-export default {
-  name: 'TechErrorNotifications',
-  props: {
-    validationErrors: {
-      type: Array,
-      required: true,
-    },
-    errorType: {
-      type: String,
-      required: true,
-    },
-  },
-  mixins: [Lang],
-}
+defineProps<{
+  validationErrors: ErrorObject[],
+  errorType: string,
+}>()
 </script>
 
 <style scoped>

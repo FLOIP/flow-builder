@@ -13,56 +13,45 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
-import {BAlert} from 'bootstrap-vue'
-import {namespace} from 'vuex-class'
-import {IIndexedString} from '@/store/validation'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {trans} from '@/lib/filters/lang'
+import {useValidationStore} from '@/store/validation'
 
-const validationVuexNamespace = namespace('validation')
-
-@Component({
-  components: {
-    BAlert,
-  },
+const props = withDefaults(defineProps<{
+  messageKey?: string,
+  shouldHideValidation?: boolean,
+  overrides?: Record<string, string>,
+}>(), {
+  messageKey: undefined,
+  shouldHideValidation: false,
+  overrides: undefined,
 })
-export class ValidationMessage extends mixins(Lang) {
-  @Prop() messageKey!: string
-  @Prop({default: false}) shouldHideValidation!: boolean
-  @Prop() readonly overrides?: Record<string, string>
 
-  get errorMessage(): string {
-    // get value by property (not by path like with lodash.get()), as the messageKey can contain `.` chars
-    if (!Object.prototype.hasOwnProperty.call(this.flattenErrorMessages, this.messageKey)) {
-      return ''
-    }
+const validation = useValidationStore()
 
-    const message = this.flattenErrorMessages[this.messageKey]
-    const messageText = this.messageOverrides.has(message)
-      ? this.messageOverrides.get(message)!
-      : message
+const messageOverrides = computed(() => Object.entries(props.overrides ?? {}).reduce((map, [lookupKey, replaceKey]) => {
+  map.set(
+    trans(`flow-builder-validation.${lookupKey}`),
+    trans(`flow-builder-validation.${replaceKey}`),
+  )
+  return map
+}, new Map<string, string>()))
 
-    return messageText.trim().replace(/^(.)/, m => m.toUpperCase())
+const errorMessage = computed(() => {
+  const flattenErrorMessages = validation.flattenErrorMessages
+  // get value by property (not by path like with lodash.get()), as the messageKey can contain `.` chars
+  if (!Object.prototype.hasOwnProperty.call(flattenErrorMessages, props.messageKey!)) {
+    return ''
   }
 
-  get messageOverrides(): Map<string, string> {
-    return Object.entries(this.overrides ?? {}).reduce((map, [lookupKey, replaceKey]) => {
-      map.set(
-        this.trans(`flow-builder-validation.${lookupKey}`),
-        this.trans(`flow-builder-validation.${replaceKey}`),
-      )
-      return map
-    }, new Map<string, string>())
-  }
+  const message = flattenErrorMessages[props.messageKey!]
+  const messageText = messageOverrides.value.has(message)
+    ? messageOverrides.value.get(message)!
+    : message
 
-  get isValid(): boolean {
-    return !this.errorMessage
-  }
+  return messageText.trim().replace(/^(.)/, m => m.toUpperCase())
+})
 
-  @validationVuexNamespace.Getter flattenErrorMessages!: IIndexedString
-}
-
-export default ValidationMessage
+const isValid = computed(() => !errorMessage.value)
 </script>

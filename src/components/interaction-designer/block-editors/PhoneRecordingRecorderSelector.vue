@@ -1,23 +1,23 @@
 <template>
-  <b-modal
+  <FbModal
     size="lg"
     class="phone-recording-recorder-selector"
     no-close-on-backdrop
     no-close-on-esc
-    :title="'flow-builder.select-a-caller-from-the-list-below'|trans"
+    :title="trans('flow-builder.select-a-caller-from-the-list-below')"
     :visible="isModalVisible"
-    :ok-title="'flow-builder.call-this-phone-number'|trans"
-    :cancel-title="'flow-builder.close'|trans"
+    :ok-title="trans('flow-builder.call-this-phone-number')"
+    :cancel-title="trans('flow-builder.close')"
     @ok="handleModalClosed"
     @cancel="handleModalCancelled"
-    @close="handleModalCancelled">
+    @hide="handleModalHide">
     <div class="call-to-record-modal-table-container">
       <table class="table table-striped">
         <thead>
           <tr>
             <th class="recorder-selector-field" />
-            <th>{{ 'flow-builder.name'|trans }}</th>
-            <th>{{ 'flow-builder.phone-number'|trans }}</th>
+            <th>{{ trans('flow-builder.name') }}</th>
+            <th>{{ trans('flow-builder.phone-number') }}</th>
           </tr>
         </thead>
         <tbody id="call-to-record-modal-list">
@@ -47,15 +47,15 @@
         </tbody>
       </table>
 
-      <h4>{{ 'flow-builder.add-a-description-to-this-recording'|trans }}</h4>
+      <h4>{{ trans('flow-builder.add-a-description-to-this-recording') }}</h4>
       <input
         v-model="description"
         type="text"
         class="form-control"
         rows="2"
-        :placeholder="'flow-builder.optional-description'|trans">
+        :placeholder="trans('flow-builder.optional-description')">
 
-      <h4>{{ 'flow-builder.add-a-new-recorder'|trans }}</h4>
+      <h4>{{ trans('flow-builder.add-a-new-recorder') }}</h4>
       <table class="table">
         <tbody>
           <tr>
@@ -71,7 +71,7 @@
               <input
                 v-model="draft.name"
                 type="text"
-                :placeholder="'flow-builder.name'|trans"
+                :placeholder="trans('flow-builder.name')"
                 class="form-control"
                 @click="selectNewRecorder">
             </td>
@@ -79,7 +79,7 @@
               <input
                 v-model="draft.phone"
                 type="text"
-                :placeholder="'flow-builder.phone-number'|trans"
+                :placeholder="trans('flow-builder.phone-number')"
                 class="form-control"
                 @click="selectNewRecorder">
             </td>
@@ -87,87 +87,95 @@
         </tbody>
       </table>
     </div>
-  </b-modal>
+  </FbModal>
 </template>
 
 <script lang="ts">
-import {BModal} from 'bootstrap-vue'
-import {clone} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import {State} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-
 export type Recorder = {
   name: string | null,
   phone: string | null,
   isNew: boolean,
 } | null
+</script>
 
-@Component({
-  components: {BModal},
-})
-export class PhoneRecordingRecorderSelector extends mixins(Lang) {
-  @Prop({type: Boolean, required: true}) readonly isModalVisible!: boolean
+<script setup lang="ts">
+import {computed, ref} from 'vue'
+import {clone} from 'lodash'
+import {FbModal} from '@/components/ui'
+import type {ModalEvent} from '@/components/ui/modal'
+import {trans} from '@/lib/filters/lang'
+import {useAudioStore} from '@/store/trees/audio'
 
-  description = null
-  draft: Recorder = null
-  selectedRecorder: Recorder = null
+defineProps<{
+  isModalVisible: boolean,
+  modelValue?: unknown,
+}>()
 
-  created(): void {
-    this.reset()
+const emit = defineEmits<{
+  'update:modelValue': [value: {value: Recorder, recorder: Recorder, description: string | null}],
+}>()
+
+const audio = useAudioStore()
+
+const recorders = computed(() => audio.recording.recorders)
+
+const description = ref<string | null>(null)
+// reset() below fills it before the first render.
+const draft = ref<NonNullable<Recorder>>({name: null, phone: null, isNew: true})
+const selectedRecorder = ref<Recorder>(null)
+
+function reset(): void {
+  draft.value = {
+    name: null,
+    phone: null,
+    isNew: true,
   }
-
-  selectNewRecorder(): void {
-    this.draft!.isNew = true
-    this.selectedRecorder = this.draft
-  }
-
-  setSelectedRecorder(recorder: Recorder): void {
-    this.selectedRecorder = recorder
-  }
-
-  reset(): void {
-    this.draft = {
-      name: null,
-      phone: null,
-      isNew: true,
-    }
-    this.description = null
-    this.selectedRecorder = null
-  }
-
-  handleModalClosed(): void {
-    const
-      {description} = this
-    const value = clone(this.selectedRecorder)
-
-    this.reset()
-    this.$emit('input', {
-      value,
-      recorder: value,
-      description,
-    })
-  }
-
-  handleModalCancelled(): void {
-    this.reset()
-
-    const
-      {description} = this
-    const value = clone(this.selectedRecorder)
-
-    this.$emit('input', {
-      value,
-      recorder: value,
-      description,
-    })
-  }
-
-  @State(({audio: {recording: {recorders}}}) => recorders) recorders: unknown
+  description.value = null
+  selectedRecorder.value = null
 }
 
-export default PhoneRecordingRecorderSelector
+reset()
+
+function selectNewRecorder(): void {
+  draft.value!.isNew = true
+  selectedRecorder.value = draft.value
+}
+
+function setSelectedRecorder(recorder: Recorder): void {
+  selectedRecorder.value = recorder
+}
+
+function handleModalClosed(): void {
+  const currentDescription = description.value
+  const value = clone(selectedRecorder.value)
+
+  reset()
+  emit('update:modelValue', {
+    value,
+    recorder: value,
+    description: currentDescription,
+  })
+}
+
+function handleModalCancelled(): void {
+  reset()
+
+  const currentDescription = description.value
+  const value = clone(selectedRecorder.value)
+
+  emit('update:modelValue', {
+    value,
+    recorder: value,
+    description: currentDescription,
+  })
+}
+
+// b-modal emitted `close` for the header close button; FbModal reports it as a `hide` with this trigger.
+function handleModalHide(event: ModalEvent): void {
+  if (event.trigger === 'headerclose') {
+    handleModalCancelled()
+  }
+}
 </script>
 
 <style lang="scss" scoped>

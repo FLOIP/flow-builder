@@ -1,6 +1,8 @@
 import axios from 'axios'
 import lodash from 'lodash'
-import Vue from 'vue'
+import {defineStore} from 'pinia'
+import {legacyContext} from '@/store/legacy-context'
+import {toPiniaActions} from '@/store/pinia-actions'
 
 export const Statuses = {
   UPLOADING: -1,
@@ -16,48 +18,50 @@ export const UploadStatusToStateMap = {
   [Statuses.FAILURE]: 'failure',
 }
 
-export default {
-  namespaced: true,
-
-  state: {
+const legacyModule = {
+  state: () => ({
     uploadProgressByKey: {},
     errorMessageByKey: {},
 
     uploadsById: {},
     uploadIdsByKey: {},
-  },
+  }),
 
   mutations: {
-    setErrorMessage({errorMessageByKey}, {key, errorMessage}) {
-      Vue.set(errorMessageByKey, key, errorMessage)
+    setErrorMessage({key, errorMessage}) {
+      const {errorMessageByKey} = this.$state
+      errorMessageByKey[key] = errorMessage
     },
 
-    setUploadProgress({uploadProgressByKey}, {key, uploadProgress}) {
-      Vue.set(uploadProgressByKey, key, uploadProgress)
+    setUploadProgress({key, uploadProgress}) {
+      const {uploadProgressByKey} = this.$state
+      uploadProgressByKey[key] = uploadProgress
     },
 
-    setUploadStatusFor({uploadsById, uploadIdsByKey}, {
+    setUploadStatusFor({
       file: fileWithRefs, key, status, progress, message, cancel,
     }) {
+      const {uploadsById, uploadIdsByKey} = this.$state
       const file = lodash.pick(
         fileWithRefs,
         ['averageSpeed', 'currentSpeed', 'error', 'name', 'paused', 'relativePath', 'size', 'uniqueIdentifier'],
       )
-      Vue.set(uploadsById, file.uniqueIdentifier, {
+      uploadsById[file.uniqueIdentifier] = {
         key, status, progress, message, cancel, file,
-      })
-      Vue.set(uploadIdsByKey, key, file.uniqueIdentifier)
+      }
+      uploadIdsByKey[key] = file.uniqueIdentifier
     },
   },
 
   actions: {
-    uploadFile({commit}, {
+    uploadFile({
       key,
       uploadUrl,
       formDataFields,
       onSuccess,
       onError,
     }) {
+      const {commit} = legacyContext(this, {namespaced: true})
       if (!uploadUrl) {
         commit('setUploadProgress', {key, uploadProgress: null})
         onError(new Error(`url was ${uploadUrl}`))
@@ -93,7 +97,8 @@ export default {
     // todo: upgrade backend to use more recent composer package that's compatible w/ npm flow.js
     // https://github.com/flowjs/flow-php-server
     // todo: handle multi-file-per-key
-    uploadFiles({commit, dispatch, state}, {key, files, uploader}) {
+    uploadFiles({key, files, uploader}) {
+      const {commit} = legacyContext(this, {namespaced: true})
       const cancel = (_) => uploader.cancel()
 
       files.forEach((file) => commit('setUploadStatusFor', {
@@ -153,3 +158,10 @@ export default {
     },
   },
 }
+
+export const useMultimediaUploadStore = defineStore('multimediaUpload', {
+  state: legacyModule.state,
+  actions: toPiniaActions(legacyModule.mutations, legacyModule.actions),
+})
+
+export default useMultimediaUploadStore

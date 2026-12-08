@@ -24,53 +24,56 @@
   </div>
 </template>
 
-<script lang="js">
-/* eslint-disable @typescript-eslint/explicit-module-boundary-types,@typescript-eslint/strict-boolean-expressions */
-import {mapActions, mapGetters} from 'vuex'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {SupportedContentType, SupportedMode} from '@floip/flow-runner'
+import {useFlowStore} from '@/store/flow'
+import {useAudioStore} from '@/store/trees/audio'
+import {IAudioFileSelection} from '@/lib/types'
+import {IAudioFile} from '../interaction-designer/resource-editors'
 
-export const AudioLibrarySelector = {
-  props: [
-    'alternateSelections',
-    'selectedAudioUri',
-    'langId',
-    'audioFiles',
-    'isPlaying',
-    'audioPlayerUrl',
-    'resourceId',
-  ],
+const props = withDefaults(defineProps<{
+  alternateSelections?: unknown,
+  selectedAudioUri?: string,
+  langId?: string,
+  audioFiles?: IAudioFile[],
+  isPlaying?: boolean,
+  audioPlayerUrl?: string,
+  resourceId?: string,
+}>(), {
+  alternateSelections: undefined,
+  selectedAudioUri: undefined,
+  langId: undefined,
+  audioFiles: undefined,
+  isPlaying: undefined,
+  audioPlayerUrl: undefined,
+  resourceId: undefined,
+})
 
-  computed: {
-    ...mapGetters(['availableAudiosByUri']),
-    selectedFile() {
-      return this.availableAudiosByUri[this.selectedAudioUri]
-    },
-  },
+const emit = defineEmits<{
+  change: [],
+}>()
 
-  methods: {
-    ...mapActions('flow', [
-      'resource_setOrCreateValueModeSpecific',
-    ]),
+const flow = useFlowStore()
+const audio = useAudioStore()
 
-    clearSelection() {
-      this.resource_setOrCreateValueModeSpecific({
-        resourceId: this.resourceId,
-        filter: {language_id: this.langId, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
-        value: '',
-      })
-      this.$emit('change')
-    },
+const selectedFile = computed(() => audio.availableAudiosByUri[props.selectedAudioUri!])
 
-    selectAudioFile({value, langId}) {
-      this.resource_setOrCreateValueModeSpecific({
-        resourceId: this.resourceId,
-        filter: {language_id: langId, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
-        value: value.uri,
-      })
-      this.$emit('change')
-    },
-  },
+function clearSelection(): void {
+  flow.resource_setOrCreateValueModeSpecific({
+    resourceId: props.resourceId!,
+    filter: {language_id: props.langId!, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
+    value: '',
+  })
+  emit('change')
 }
 
-export default AudioLibrarySelector
+function selectAudioFile({value, langId}: IAudioFileSelection): void {
+  flow.resource_setOrCreateValueModeSpecific({
+    resourceId: props.resourceId!,
+    filter: {language_id: langId, content_type: SupportedContentType.AUDIO, modes: [SupportedMode.IVR]},
+    value: value.uri,
+  })
+  emit('change')
+}
 </script>

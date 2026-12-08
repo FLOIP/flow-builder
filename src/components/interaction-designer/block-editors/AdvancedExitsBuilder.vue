@@ -2,8 +2,10 @@
   <div class="advanced-exits-builder">
     <h6>{{ trans('flow-builder.hint-to-set-advance-exit') }}</h6>
 
-    <template v-for="(exit, i) in block.exits">
-      <div :key="exit.uuid">
+    <template
+      v-for="(exit, i) in block!.exits"
+      :key="exit.uuid">
+      <div>
         <hr v-if="i > 0">
         <advanced-exit-editor
           v-if="!exit.default"
@@ -25,46 +27,38 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {mixins} from 'vue-class-component'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {nextTick, useTemplateRef, type ComponentPublicInstance} from 'vue'
 import {IBlock, IBlockExit} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
 import {IdGeneratorUuidV4} from '@floip/flow-runner/dist/domain/IdGeneratorUuidV4'
-import Vue from 'vue'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{block?: IBlock}>(), {block: undefined})
 
-@Component({})
-export class AdvancedExitsBuilder extends mixins(Lang) {
-  @Prop() readonly block!: IBlock
+const flow = useFlowStore()
 
-  async addDraftExitToBlock(): Promise<void> {
-    const uuid = await (new IdGeneratorUuidV4()).generate()
+const exitEditorRefs = useTemplateRef<ComponentPublicInstance[]>('exitEditors')
 
-    this.block_addExit({
-      blockId: this.block.uuid,
-      exit: await this.block_createBlockExitWith({
-        props: {uuid} as IBlockExit,
-      }),
-    })
+async function addDraftExitToBlock(): Promise<void> {
+  const uuid = await (new IdGeneratorUuidV4()).generate()
 
-    this.$nextTick(() => {
-      ((this.$refs.exitEditors as Vue[])
-        .find(node => node.$props.exit.uuid === uuid)
-        ?.$refs.name as HTMLInputElement)
-        ?.focus()
-    })
-  }
+  flow.block_addExit({
+    blockId: props.block!.uuid,
+    exit: await flow.block_createBlockExitWith({
+      props: {uuid} as IBlockExit,
+    }),
+  })
 
-  handleDeleteExit(exit: IBlockExit): void {
-    this.block_removeExit({blockId: this.block.uuid, exit})
-  }
-
-  @flowVuexNamespace.Mutation block_addExit!: ({blockId, exit}: {blockId: IBlock['uuid'], exit: IBlockExit}) => void
-  @flowVuexNamespace.Mutation block_removeExit!: ({blockId, exit}: {blockId: IBlock['uuid'], exit: IBlockExit}) => void
-  @flowVuexNamespace.Action block_createBlockExitWith!: ({props}: { props: { uuid: string } & Partial<IBlockExit> }) => Promise<IBlockExit>
+  nextTick(() => {
+    ((exitEditorRefs.value ?? [])
+      .find(node => (node.$props as {exit: IBlockExit}).exit.uuid === uuid)
+      ?.$refs.name as HTMLInputElement | undefined)
+      ?.focus()
+  })
 }
-export default AdvancedExitsBuilder
+
+function handleDeleteExit(exit: IBlockExit): void {
+  flow.block_removeExit({blockId: props.block!.uuid, exit})
+}
 </script>

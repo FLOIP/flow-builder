@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"noEmit": true},
+  "include": ["src/store/**/*.ts", "src/lib/**/*.ts", "src/utils/**/*.ts", "src/*.d.ts", "tests/unit/characterization/*.ts"]
+}

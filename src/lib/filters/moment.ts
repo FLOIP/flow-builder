@@ -1,7 +1,5 @@
 import moment, {DurationInputArg1, DurationInputArg2, MomentInput} from 'moment'
 
-import {Component, Vue} from 'vue-property-decorator'
-
 export function formatDate(date: MomentInput, format = 'llll'): string {
   if (date === null || date === undefined) {
     return ''
@@ -38,15 +36,3 @@ export function formatDurationLocalized(
   moment.locale(currentLocale)
   return result
 }
-
-@Component({
-  filters: {
-    formatDate,
-    fromNow,
-    formatDuration,
-    formatDurationLocalized,
-  },
-})
-export class Moment extends Vue {}
-
-export default Moment

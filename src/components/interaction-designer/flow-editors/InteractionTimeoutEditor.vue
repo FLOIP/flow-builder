@@ -3,39 +3,31 @@
     <numeric-editor
       v-model.number="interactionTimeout"
       :regex-numeric-filtering="'[0-9]'"
-      :label="'flow-builder.Interaction-timeout' | trans"
-      :placeholder="'flow-builder.enter-value' | trans"
+      :label="trans('flow-builder.Interaction-timeout')"
+      :placeholder="trans('flow-builder.enter-value')"
       :valid-state="validState" />
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
+<script setup lang="ts">
+import {computed} from 'vue'
 import {IFlow} from '@floip/flow-runner'
-import {namespace} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
+import {trans} from '@/lib/filters/lang'
+import {useFlowStore} from '@/store/flow'
 
-const flowVuexNamespace = namespace('flow')
+const props = withDefaults(defineProps<{
+  flow: IFlow,
+  validState?: boolean,
+}>(), {
+  validState: undefined,
+})
 
-@Component({})
-export class InteractionTimeoutEditor extends mixins(Lang) {
-  @Prop() readonly flow!: IFlow
-  @Prop() validState?: boolean
+const flowStore = useFlowStore()
 
-  get interactionTimeout(): number {
-    return this.flow.interaction_timeout
-  }
-
-  set interactionTimeout(value: number) {
-    this.flow_setInteractionTimeout({flowId: this.flow.uuid, value})
-  }
-
-  @flowVuexNamespace.Mutation flow_setInteractionTimeout!: ({
-    flowId,
-    value,
-  }: { flowId: IFlow['uuid'], value: IFlow['interaction_timeout'] }) => void
-}
-
-export default InteractionTimeoutEditor
+const interactionTimeout = computed({
+  get: (): number => props.flow.interaction_timeout,
+  set: (value: number) => {
+    flowStore.flow_setInteractionTimeout({flowId: props.flow.uuid, value})
+  },
+})
 </script>

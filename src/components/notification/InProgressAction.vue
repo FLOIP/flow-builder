@@ -7,14 +7,8 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'InProgressAction',
-  props: {
-    textContent: {
-      type: String,
-      required: true,
-    },
-  },
-}
+<script setup lang="ts">
+defineProps<{
+  textContent: string,
+}>()
 </script>

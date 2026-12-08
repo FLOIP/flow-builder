@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="activeFlow"
+    v-if="flow.activeFlow"
     ref="interaction-designer-contents"
     class="interaction-designer interaction-designer-contents">
     <header
@@ -12,15 +12,15 @@
     </header>
 
     <aside
-      v-if="isSimulatorActive"
+      v-if="clipboard.isSimulatorActive"
       class="tree-sidebar-container"
-      :class="{ 'slide-out': !$route.meta.isSidebarShown,}">
+      :class="{ 'slide-out': !route.meta.isSidebarShown,}">
       <div
         class="sidebar-cue"
-        :class="{'sidebar-close': $route.meta.isSidebarShown}"
+        :class="{'sidebar-close': route.meta.isSidebarShown}"
         @click="showOrHideSidebar">
         <font-awesome-icon
-          v-if="$route.meta.isSidebarShown"
+          v-if="route.meta.isSidebarShown"
           :icon="['fac', 'minimize']"
           class="fa-btn" />
         <font-awesome-icon
@@ -31,15 +31,15 @@
 
       <div
         class="tree-sidebar">
-        <clipboard-root />
+        <ClipboardRoot />
       </div>
     </aside>
 
     <main class="interaction-designer-main">
       <builder-canvas
         v-if="mainComponent === 'builder'"
-        :width-adjustment="builderWidthAdjustment"
-        @click.native="handleCanvasSelected" />
+        :width-adjustment="trees.builderWidthAdjustment"
+        @click="handleCanvasSelected" />
       <resource-viewer
         v-else-if="mainComponent === 'resource-viewer'" />
       <div v-else>
@@ -51,396 +51,296 @@
   </div>
 </template>
 
-<script lang="ts">
-import {cloneDeep, debounce, endsWith, forEach, get, includes, invoke, isEmpty, values} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop, Vue, Watch} from 'vue-property-decorator'
-import {Action, Getter, Mutation, namespace, State} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-import Routes from '@/lib/mixins/Routes'
+<script setup lang="ts">
+import {cloneDeep, debounce, endsWith, isEmpty, values} from 'lodash'
+import {
+  App,
+  Component,
+  computed,
+  getCurrentInstance,
+  onActivated,
+  onBeforeMount,
+  onBeforeUnmount,
+  onMounted,
+  toRaw,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {IBlock, IFlow, IResources} from '@floip/flow-runner'
+import {useRoutes} from '@/lib/mixins/Routes'
 import {scrollBehavior, scrollBlockIntoView} from '@/router/helpers'
-import {store} from '@/store'
 import ClipboardRoot from '@/components/interaction-designer/clipboard/ClipboardRoot.vue'
-import {Route} from 'vue-router'
-import {IBlock, IFlow, ILanguage, IResource, IResources, SupportedMode} from '@floip/flow-runner'
-import {ErrorObject} from 'ajv'
-import {MutationPayload} from 'vuex'
-import {IValidationStatus} from '@/store/validation'
+import {createStoreCompat} from '@/store/compat'
+import {FLOW_MUTATION_NAMES, useFlowStore} from '@/store/flow'
+import {useBuilderStore} from '@/store/builder'
+import {useClipboardStore} from '@/store/clipboard'
+import {useValidationStore} from '@/store/validation'
+import {useTreesStore} from '@/store/trees/trees'
+import {onBlockTypeMutation} from '@/store/flow/block-types/registry'
 
-Component.registerHooks(['beforeRouteUpdate'])
-
-const flowNamespace = namespace('flow')
-const builderNamespace = namespace('builder')
-const clipboardNamespace = namespace('clipboard')
-const validationVuexNamespace = namespace('validation')
+const props = withDefaults(defineProps<{
+  id?: string,
+  mode?: string,
+  mainComponent?: string,
+  appConfig?: object,
+  builderConfig?: object,
+}>(), {
+  id: undefined,
+  mode: undefined,
+  mainComponent: undefined,
+  appConfig: () => ({}),
+  builderConfig: () => ({}),
+})
 
 const DEBOUNCE_VALIDATION_TIMER_MS = 300
 
-@Component({
-  components: {
-    ClipboardRoot,
-  },
-})
-export class InteractionDesigner extends mixins(Lang, Routes) {
-  @Prop(String) readonly id!: string
-  @Prop(String) readonly mode!: string
-  @Prop(String) readonly mainComponent!: string
+const BUILT_IN_BLOCK_TYPES = import.meta.glob<{default: Component, install: (builder?: unknown) => void}>(
+  '../components/interaction-designer/block-types/*Block.vue',
+  {eager: true},
+)
 
-  @Prop({
-    type: Object,
-    default() {
-      return {}
-    },
-  }) readonly appConfig!: object
-  @Prop({
-    type: Object,
-    default() {
-      return {}
-    },
-  }) readonly builderConfig!: object
+const flow = useFlowStore()
+const builder = useBuilderStore()
+const clipboard = useClipboardStore()
+const validation = useValidationStore()
+const trees = useTreesStore()
+const route = useRoute()
+const router = useRouter()
+const {route: routeTo} = useRoutes()
+const header = useTemplateRef<HTMLElement>('interaction-designer-header')
+const app = getCurrentInstance()!.appContext.app
 
-  get blocksOnActiveFlowForWatcher(): IBlock[] {
-    // needed to make comparison between new & old values on watcher
-    return cloneDeep(this.activeFlow?.blocks)
-  }
-
-  // ###### Validation API Watchers [
-  @Watch('activeFlow', {deep: true, immediate: true})
-  async onActiveFlowChanged(newFlow: IFlow): Promise<void> {
-    this.debounceFlowValidation({newFlow})
-  }
-
-  @Watch('blocksOnActiveFlowForWatcher', {deep: true, immediate: true})
-  async onBlocksInActiveFlowChanged(newBlocks: IBlock[], oldBlocks: IBlock[]): Promise<void> {
-    this.debounceBlockValidation()
-  }
-
-  @validationVuexNamespace.Action validate_flow!: ({flow}: { flow: IFlow }) => Promise<IValidationStatus>
-  debounceFlowValidation = debounce(async function (this: any, {newFlow}: {newFlow: IFlow}) {
-    if (newFlow !== undefined) {
-      console.debug(
-        'watch/activeFlow:', 'active flow has changed', `from ${this.mainComponent}.`,
-        'Validating flow & supported resources ...',
-      )
-      await this.validate_flow({flow: newFlow})
-      await this.validate_resourcesOnSupportedValues({
-        resources: newFlow.resources,
-        supportedModes: this.activeFlow.supported_modes,
-        supportedLanguages: this.activeFlow.languages,
-      })
-    } else {
-      console.warn('watch/activeFlow:', 'newFlow is undefined')
-    }
-  }, DEBOUNCE_VALIDATION_TIMER_MS)
-  @validationVuexNamespace.Action validate_allBlocksWithinFlow!: () => Promise<void>
-  debounceBlockValidation = debounce(function (this: any) {
-    if (this.activeFlow !== undefined) {
-      console.debug('watch/activeFlow.blocks:', 'blocks inside active flow have changed', `from ${this.mainComponent}.`, 'Validating ...')
-      this.validate_allBlocksWithinFlow()
-    } else {
-      console.warn('watch/activeFlow.blocks:', 'activeFlow is undefined')
-    }
-  }, DEBOUNCE_VALIDATION_TIMER_MS)
-  @validationVuexNamespace.Action validate_resourcesOnSupportedValues!: (
-    {resources, supportedModes, supportedLanguages}: {resources: IResource[], supportedModes: SupportedMode[], supportedLanguages: ILanguage[]}
-  ) => Promise<void>
-
-  @Watch('activeFlow.resources', {deep: true, immediate: true})
-  async onResourcesOnActiveFlowChanged(newResources: IResources, oldResources: IResources): Promise<void> {
-    console.debug('watch/activeFlow.resources:', 'resources inside active flow have changed', `from ${this.mainComponent}.`, 'Validating ...')
-    if (this.activeFlow !== undefined) {
-      await this.validate_resourcesOnSupportedValues({
-        resources: newResources,
-        supportedModes: this.activeFlow.supported_modes,
-        supportedLanguages: this.activeFlow.languages,
-      })
-    } else {
-      console.warn('watch/activeFlow.resources:', 'activeFlow is undefined')
-    }
-  }
-  // ] ######### end Validation API Watchers
-
-  toolbarHeight = 102
-  // TODO: Move this to BlockClassDetails spec // an inversion can be "legacy types"
-  pureVuejsBlocks = [
-    'CallBackWithCallCenterBlock',
-    'CollaborativeFilteringQuestionBlock',
-    'CollaborativeFilteringRatingBlock',
-    'CollaborativeFilteringRatioBranchBlock',
-    'CreateSubscriberBlock',
-    'CurrentTimeBranchBlock',
-    'DirectorySelectionBlock',
-    'EntitySelectionBlock',
-    'GenerateCodeBlock',
-    'GroupPropertyBlock',
-    'SubscriberPropertiesSnapshotBlock',
-    'SubscriberPropertyBlock',
-    'SummaryBlock',
-    'ValidateCodeBlock',
-    'WebhookBlock',
-    'WebhookContentBlock',
-    'RecordGroupMessageBlock',
-    'PlayGroupMessageBlock',
-  ]
-  simulateClipboard = true
-
-  @Getter isConfigured!: boolean
-  @Getter selectedBlock?: IBlock
-  @Getter hasChanges!: boolean
-  @Getter hasIssues!: boolean
-  @Getter isTreeSaving!: boolean
-  @Getter isTreeValid!: boolean
-  @Getter jsonValidationResults?: ErrorObject
-  @Getter validationResults?: ErrorObject
-  @Getter builderWidthAdjustment!: number
-
-  // TODO: We'll need to do width as well and use margin-right:365 to allow for sidebar
-  @State(({trees: {tree, ui}}) => ui.designerWorkspaceHeight) designerWorkspaceHeight!: number
-  @State(({trees: {tree, ui}}) => tree) tree: unknown
-  @State(({trees: {tree, ui}}) => !(tree.blocks.length as number)) validationResultsEmptyTree!: boolean
-  @State(({trees: {tree}}) => tree.details.hasVoice) hasVoice?: boolean
-  @State(({trees: {tree}}) => tree.details.hasSms) hasSms?: boolean
-  @State(({trees: {tree}}) => tree.details.hasUssd) hasUssd?: boolean
-  @State(({trees: {tree}}) => tree.details.hasSocial) hasSocial?: boolean
-  @State(({trees: {tree}}) => tree.details.hasClipboard) hasClipboard?: boolean
-  @State(({trees: {ui}}) => ui.blockClasses) blockClasses!: Record<string, any>
-
-  @flowNamespace.Getter activeFlow?: IFlow
-  @builderNamespace.State activeMainComponent?: string
-  @builderNamespace.Getter activeBlock?: IBlock
-  @builderNamespace.Getter isEditable!: boolean
-  @builderNamespace.Getter hasFlowChanges!: boolean
-  @builderNamespace.Getter isBuilderCanvasEnabled!: boolean
-  @builderNamespace.Getter isResourceViewerCanvasEnabled!: boolean
-  @clipboardNamespace.Getter isSimulatorActive!: boolean
-
-  get jsKey(): string {
-    return get(this.selectedBlock, 'jsKey')
-  }
-
-  // Pure VueJS block types handle readonly mode on their own
-  isPureVueBlock(): boolean {
-    return includes(this.pureVuejsBlocks, get(this.selectedBlock, 'type'))
-  }
-
-  async beforeCreate(): Promise<void> {
-    const {$store} = this
-
-    forEach(store.modules, (v, k) => !$store.hasModule(k) && $store.registerModule(k, v))
-  }
-
-  // `this.mode` comes from captured param in js-routes
-  @Watch('mode')
-  onModeChanged(newMode: string): void {
-    this.updateIsEditableFromParams(newMode)
-  }
-  @Watch('mainComponent')
-  onMainComponentChanged(newMainComponent: string): void {
-    this.setActiveMainComponent({mainComponent: newMainComponent})
-  }
-  @builderNamespace.Mutation setActiveMainComponent!: ({mainComponent}: {mainComponent: string | undefined}) => void
-
-  activated(): void {
-    // todo: remove once we have jsKey in our js-route
-    this.deselectBlocks()
-  }
-
-  created(): void {
-    if ((!isEmpty(this.appConfig) && !isEmpty(this.builderConfig)) || !this.isConfigured) {
-      this.configure({appConfig: this.appConfig, builderConfig: this.builderConfig})
-    }
-
-    // Initialize global reference for legacy + debugging
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (global as any).builder = this
-
-    // Listen to Flow updates to maintain "hasFlowChanges" state
-    this.$store.subscribe(this.handleFlowChanges.bind(this))
-
-    this.initializeTreeModel()
-
-    // `this.mode` comes from captured param in js-routes
-    this.updateIsEditableFromParams(this.mode)
-    this.setActiveMainComponent({mainComponent: this.mainComponent})
-  }
-
-  beforeMount(): void {
-    window.addEventListener('beforeunload', event => {
-      if (this.isEditable && this.hasFlowChanges) {
-        event.preventDefault()
-        event.returnValue = ''
-      }
-    })
-  }
-
-  /** @note - mixin's mount() is called _before_ local mount() (eg. InteractionDesigner.legacy::mount() is 1st) */
-  async mounted(): Promise<void> {
-    window.addEventListener('scroll', this.onScroll, true)
-
-    //Ensure that the blocks are installed before activating the flow
-    //Block stores are needed to ensure validations can run immediately
-    await this.registerBlockTypes()
-    this.flow_setActiveFlowId({flowId: this.id})
-
-    // if nothing was found for the flow Id
-    if (!this.activeFlow) {
-      this.flow_setActiveFlowId({flowId: null})
-      await this.$router.replace(
-        {
-          path: this.route('flows.fetchFlow', {flowId: this.id}),
-          query: {nextUrl: this.$route.fullPath},
-        },
-      )
-    }
-
-    if (this.isBuilderCanvasEnabled) {
-      this.deselectBlocks()
-      this.discoverTallestBlockForDesignerWorkspaceHeight({aboveTallest: true})
-
-      setTimeout(() => {
-        const {blockId, field} = this.$route.params
-        if (blockId) {
-          this.activateBlock({blockId})
-          scrollBlockIntoView(blockId)
-        }
-        if (field) {
-          scrollBehavior(this.$route)
-        }
-        if (this.$route.meta?.isBlockEditorShown as boolean) {
-          this.setIsBlockEditorOpen(true)
-        }
-      }, 500)
-    }
-    console.debug('Vuej tree interaction designer mounted!')
-  }
-
-  beforeDestroy(): void {
-    window.removeEventListener('scroll', this.onScroll, true)
-  }
-
-  onScroll(e): void {
-    if (this.isBuilderCanvasEnabled) {
-      // will be used to set other elements' position in the canvas (eg: for block editor)
-      if (this.$refs['interaction-designer-header'] !== undefined) {
-        this.setInteractionDesignerHeaderBoundingClientRect((this.$refs['interaction-designer-header'] as Element).getBoundingClientRect())
-      }
-    }
-  }
-
-  @Watch('$route', {deep: true})
-  handleRouteUpdate(to: Route): void {
-    this.activateBlock({blockId: to.params.blockId || null})
-    if (to.meta?.isBlockEditorShown as boolean) {
-      scrollBlockIntoView(to.params.blockId)
-      this.setIsBlockEditorOpen(true)
-    }
-  }
-
-  @Mutation configure!: ({appConfig, builderConfig}: {appConfig: object, builderConfig: object}) => void
-  @Mutation deselectBlocks!: () => void
-  @builderNamespace.Mutation activateBlock!: ({blockId}: {blockId: IBlock['uuid'] | null}) => void
-  @builderNamespace.Mutation setIsBlockEditorOpen!: (value: boolean) => void
-  @builderNamespace.Mutation setInteractionDesignerHeaderBoundingClientRect!: (value: DOMRect) => void
-  @builderNamespace.Action setIsEditable!: (arg0: boolean) => void
-  @builderNamespace.Action setHasFlowChanges!: (arg0: boolean) => void
-  @flowNamespace.Mutation flow_setActiveFlowId!: ({flowId}: {flowId: string | null}) => void
-  @Action attemptSaveTree!: () => void
-  @Action discoverTallestBlockForDesignerWorkspaceHeight!: ({buffer, aboveTallest}: {buffer?: number, aboveTallest: boolean}) => void
-  @Action initializeTreeModel!: () => void
-
-  async registerBlockTypes(): Promise<void[]> {
-    const {blockClasses} = this
-
-    const blockInstallers = values(blockClasses).map(async (blockClass) => {
-      const type = blockClass.type
-      const normalizedType = type.replace('.', '_')
-      const typeWithoutSeparators = type.replace('.', '')
-      let {uiComponent} = blockClass
-      if (blockClass.install === undefined) {
-        // noinspection TypeScriptCheckImport
-        const exported = await import(`../components/interaction-designer/block-types/${normalizedType}Block.vue`)
-        blockClass.install = exported.install
-        uiComponent = exported.default
-      }
-      invoke(blockClass, 'install', this)
-      Vue.component(`Flow${typeWithoutSeparators}`, uiComponent)
-    })
-    return Promise.all(blockInstallers)
-  }
-
-  handleCanvasSelected({target}: {target: Element}): void {
-    if (!target.classList.contains('builder-canvas')) {
-      console.debug('InteractionDesigner', 'Non-canvas selection mitigated')
-      return
-    }
-    this.setIsBlockEditorOpen(false)
-    this.replaceRouteInHistory(this.$route.meta?.isFlowEditorShown as boolean ? 'flow-details' : 'flow-canvas')
-  }
-
-  updateIsEditableFromParams(mode: string): void {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const isEditableLocked = Boolean((global as any).app.ui.isEditableLocked)
-    const isEditable = Boolean(+this.discoverIsEditableFrom(mode, this.$route.hash, isEditableLocked))
-    this.setIsEditable(isEditable)
-  }
-
-  /** --------------------------------| has-editable-locked | not-editable-locked |
-   | mode-is-absent+view-url-suffix   |        0            |     0               |
-   | mode-is-absent+edit-url-suffix   |        0 (r=>view)  |     1               |
-   | mode-is-absent+absent-url-suffix |        0 (r=>view)  |     0 (r=>view)     | <- Equivalent to /view
-   | mode-is-view                     |        0            |     0               |
-   | mode-is-view+edit-url-suffix     |        0            |     0               |
-   | mode-is-edit                     |        0 (r=>view)  |     1               |
-   | mode-is-edit+view-url-suffix     |        0 (r=>view)  |     1               |
-   ------------------------------------------------------------------------------ */
-  discoverIsEditableFrom(mode: string, hash: string, isEditableLocked: boolean): boolean {
-    return !isEditableLocked && (
-      mode === 'edit' || (!mode && endsWith(hash, '/edit'))
+// ###### Validation API Watchers [
+const debounceFlowValidation = debounce(async ({newFlow}: {newFlow?: IFlow}) => {
+  if (newFlow !== undefined) {
+    console.debug(
+      'watch/activeFlow:', 'active flow has changed', `from ${props.mainComponent}.`,
+      'Validating flow & supported resources ...',
     )
-  }
-
-  showOrHideSidebar(): void {
-    //TODO with simulator work
-    // this.replaceRoute(this.$route.meta.isSidebarShown ? 'flow-canvas' : '???')
-  }
-
-  replaceRouteInHistory(name: string): void {
-    // VueRouter doesn't have typed .history but actually has it
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.$router as any).history.replace({
-      name,
+    await validation.validate_flow({flow: newFlow})
+    await validation.validate_resourcesOnSupportedValues({
+      resources: newFlow.resources,
+      supportedModes: flow.activeFlow!.supported_modes,
+      supportedLanguages: flow.activeFlow!.languages,
     })
+  } else {
+    console.warn('watch/activeFlow:', 'newFlow is undefined')
   }
+}, DEBOUNCE_VALIDATION_TIMER_MS)
 
-  handleFlowChanges({type, payload}: MutationPayload): void {
-    // We overwrite flow container after saving, reset change state
-    if (type === 'flow/flow_setFlowContainer') {
-      this.setHasFlowChanges(false)
-      return
-    }
+const debounceBlockValidation = debounce(() => {
+  if (flow.activeFlow !== undefined) {
+    console.debug('watch/activeFlow.blocks:', 'blocks inside active flow have changed', `from ${props.mainComponent}.`, 'Validating ...')
+    validation.validate_allBlocksWithinFlow()
+  } else {
+    console.warn('watch/activeFlow.blocks:', 'activeFlow is undefined')
+  }
+}, DEBOUNCE_VALIDATION_TIMER_MS)
 
-    // Consider changing block positoin a flow change
-    if (type === 'builder/setBlockPositionTo') {
-      this.setHasFlowChanges(true)
-      return
-    }
+// needed to make comparison between new & old values on watcher
+const blocksOnActiveFlowForWatcher = computed<IBlock[] | undefined>(() => cloneDeep(flow.activeFlow?.blocks))
 
-    // Only consider flow mutations
-    if (type.startsWith('flow/') === false) {
-      return
-    }
+watch(() => flow.activeFlow, (newFlow) => debounceFlowValidation({newFlow}), {deep: true, immediate: true})
+watch(blocksOnActiveFlowForWatcher, () => debounceBlockValidation(), {deep: true, immediate: true})
+watch(() => flow.activeFlow?.resources, async (newResources?: IResources) => {
+  console.debug('watch/activeFlow.resources:', 'resources inside active flow have changed', `from ${props.mainComponent}.`, 'Validating ...')
+  if (flow.activeFlow !== undefined) {
+    await validation.validate_resourcesOnSupportedValues({
+      resources: newResources!,
+      supportedModes: flow.activeFlow.supported_modes,
+      supportedLanguages: flow.activeFlow.languages,
+    })
+  } else {
+    console.warn('watch/activeFlow.resources:', 'activeFlow is undefined')
+  }
+}, {deep: true, immediate: true})
+// ] ######### end Validation API Watchers
 
-    // Mutations that does not change flow data
-    if (![
-      'flow/flow_updateCreatedState',
-      'flow/flow_setActiveFlowId',
-    ].includes(type)) {
-      this.setHasFlowChanges(true)
+/** --------------------------------| has-editable-locked | not-editable-locked |
+ | mode-is-absent+view-url-suffix   |        0            |     0               |
+ | mode-is-absent+edit-url-suffix   |        0 (r=>view)  |     1               |
+ | mode-is-absent+absent-url-suffix |        0 (r=>view)  |     0 (r=>view)     | <- Equivalent to /view
+ | mode-is-view                     |        0            |     0               |
+ | mode-is-view+edit-url-suffix     |        0            |     0               |
+ | mode-is-edit                     |        0 (r=>view)  |     1               |
+ | mode-is-edit+view-url-suffix     |        0 (r=>view)  |     1               |
+ ------------------------------------------------------------------------------ */
+function discoverIsEditableFrom(mode: string | undefined, hash: string, isEditableLocked: boolean): boolean {
+  return !isEditableLocked && (
+    mode === 'edit' || (!mode && endsWith(hash, '/edit'))
+  )
+}
+
+function updateIsEditableFromParams(mode?: string): void {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const isEditableLocked = Boolean((global as any).app.ui.isEditableLocked)
+  const isEditable = Boolean(+discoverIsEditableFrom(mode, route.hash, isEditableLocked))
+  builder.setIsEditable(isEditable)
+}
+
+/** Registers or replaces an app-level component; `app.component()` alone warns on replacement. */
+function registerGlobalComponent(target: App, name: string, component: Component): void {
+  const registry = target._context.components as Record<string, Component>
+  registry[name] = component
+}
+
+async function registerBlockTypes(): Promise<void[]> {
+  const blockInstallers = values(trees.ui.blockClasses).map(async (blockClass) => {
+    const {type} = blockClass
+    const normalizedType = type.replace('.', '_')
+    const typeWithoutSeparators = type.replace('.', '')
+    let {uiComponent} = blockClass
+    if (blockClass.install === undefined) {
+      const exported = BUILT_IN_BLOCK_TYPES[`../components/interaction-designer/block-types/${normalizedType}Block.vue`]
+      blockClass.install = exported.install
+      uiComponent = exported.default
     }
+    blockClass.install(builderGlobal)
+    // blockClasses sit in reactive store state; components must be registered unwrapped.
+    registerGlobalComponent(app, `Flow${typeWithoutSeparators}`, toRaw(uiComponent))
+  })
+  return Promise.all(blockInstallers)
+}
+
+function replaceRouteInHistory(name: string): void {
+  router.replace({name})
+}
+
+function handleCanvasSelected({target}: MouseEvent): void {
+  if (!(target as Element).classList.contains('builder-canvas')) {
+    console.debug('InteractionDesigner', 'Non-canvas selection mitigated')
+    return
+  }
+  builder.setIsBlockEditorOpen(false)
+  replaceRouteInHistory(route.meta?.isFlowEditorShown as boolean ? 'flow-details' : 'flow-canvas')
+}
+
+function showOrHideSidebar(): void {
+  //TODO with simulator work
+  // this.replaceRoute(this.$route.meta.isSidebarShown ? 'flow-canvas' : '???')
+}
+
+/** Former Vuex mutations that do not change flow data. */
+const NON_CHANGING_FLOW_MUTATIONS = ['flow_updateCreatedState', 'flow_setActiveFlowId']
+
+function handleFlowChange(name: string): void {
+  // We overwrite flow container after saving, reset change state
+  if (name === 'flow_setFlowContainer') {
+    builder.setHasFlowChanges(false)
+    return
+  }
+  if (!NON_CHANGING_FLOW_MUTATIONS.includes(name)) {
+    builder.setHasFlowChanges(true)
   }
 }
 
-export default InteractionDesigner
+function onScroll(): void {
+  if (builder.isBuilderCanvasEnabled && header.value) {
+    // will be used to set other elements' position in the canvas (eg: for block editor)
+    builder.setInteractionDesignerHeaderBoundingClientRect(header.value.getBoundingClientRect())
+  }
+}
+
+// `this.mode` comes from captured param in js-routes
+watch(() => props.mode, (newMode) => updateIsEditableFromParams(newMode))
+watch(() => props.mainComponent, (newMainComponent) => builder.setActiveMainComponent({mainComponent: newMainComponent}))
+watch(() => route.fullPath, () => {
+  builder.activateBlock({blockId: (route.params.blockId as string) || null})
+  if (route.meta?.isBlockEditorShown as boolean) {
+    scrollBlockIntoView(route.params.blockId as string)
+    builder.setIsBlockEditorOpen(true)
+  }
+})
+
+onActivated(() => {
+  // todo: remove once we have jsKey in our js-route
+  trees.deselectBlocks()
+})
+
+// created
+if ((!isEmpty(props.appConfig) && !isEmpty(props.builderConfig)) || !trees.isConfigured) {
+  trees.configure({appConfig: props.appConfig, builderConfig: props.builderConfig})
+}
+
+// Global reference for the legacy tree model and helpers, which call `builder.$store` and `builder.$set`.
+const builderGlobal = {
+  $store: createStoreCompat(),
+  $set: (target: Record<string, unknown>, key: string, value: unknown) => {
+    target[key] = value
+  },
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+;(global as any).builder = builderGlobal
+
+// Maintain "hasFlowChanges": any former flow mutation is a change, as the Vuex subscriber counted them.
+flow.$onAction(({name, after}) => {
+  if (FLOW_MUTATION_NAMES.has(name)) {
+    after(() => handleFlowChange(name))
+  }
+})
+const stopBlockTypeMutationListener = onBlockTypeMutation(() => builder.setHasFlowChanges(true))
+
+// Loads the legacy tree model asynchronously (it was a synchronous require); onMounted waits for it.
+const treeModelReady = trees.initializeTreeModel()
+
+updateIsEditableFromParams(props.mode)
+builder.setActiveMainComponent({mainComponent: props.mainComponent})
+
+onBeforeMount(() => {
+  window.addEventListener('beforeunload', (event) => {
+    if (builder.isEditable && builder.hasFlowChanges) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+  })
+})
+
+onMounted(async () => {
+  window.addEventListener('scroll', onScroll, true)
+  await treeModelReady
+
+  //Ensure that the blocks are installed before activating the flow
+  //Block stores are needed to ensure validations can run immediately
+  await registerBlockTypes()
+  flow.flow_setActiveFlowId({flowId: props.id!})
+
+  // if nothing was found for the flow Id
+  if (!flow.activeFlow) {
+    flow.flow_setActiveFlowId({flowId: null as unknown as string})
+    await router.replace(
+      {
+        path: routeTo('flows.fetchFlow', {flowId: props.id})!,
+        query: {nextUrl: route.fullPath},
+      },
+    )
+  }
+
+  if (builder.isBuilderCanvasEnabled) {
+    trees.deselectBlocks()
+    trees.discoverTallestBlockForDesignerWorkspaceHeight({aboveTallest: true})
+
+    setTimeout(() => {
+      const {blockId, field} = route.params
+      if (blockId) {
+        builder.activateBlock({blockId: blockId as string})
+        scrollBlockIntoView(blockId as string)
+      }
+      if (field) {
+        scrollBehavior(route)
+      }
+      if (route.meta?.isBlockEditorShown as boolean) {
+        builder.setIsBlockEditorOpen(true)
+      }
+    }, 500)
+  }
+  console.debug('Vuej tree interaction designer mounted!')
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll, true)
+  stopBlockTypeMutationListener()
+})
 </script>
 
 <style lang="scss">

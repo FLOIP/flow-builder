@@ -1,7 +1,5 @@
-import Vue from 'vue'
 import {every, find, isArray} from 'lodash'
-import Component from 'vue-class-component'
-import {State} from 'vuex-class'
+import {useAppContextStore} from '@/store/app-context'
 
 export function can(userPermissions: { [key: string]: any }, permissionOrPermissions: string[] | string, requireAll = false) {
   if (isArray(permissionOrPermissions)) {
@@ -13,22 +11,13 @@ export function can(userPermissions: { [key: string]: any }, permissionOrPermiss
   return userPermissions[permissionOrPermissions]
 }
 
-@Component
-export default class Permissions extends Vue {
-  @State permissions!: { [key: string]: any }
-
-  /**
-   * @note This method can not be relied on for any real security measures, but solely provides the
-   * ability to hide and curb navigation to prohibited parts of the app. Authorization still needs to be handled
-   * on all endpoints and actions where necessitated. <3
-   *
-   * Implementation ported from:
-   *  https://github.com/Zizaco/entrust/blob/master/src/Entrust/Traits/EntrustUserTrait.php#L144
-   *
-   * @param permission
-   * @param requireAll
-   * @returns {boolean}  */
-  can(permission: string, requireAll = false) {
-    return can(this.permissions, permission, requireAll)
+/**
+ * Replaces the `Permissions` class mixin. `can` cannot be relied on for real security; it only hides
+ * and curbs navigation to prohibited parts of the app (ported from Zizaco/entrust EntrustUserTrait::can).
+ */
+export function usePermissions(): {can: (permission: string | string[], requireAll?: boolean) => unknown} {
+  const appContext = useAppContextStore()
+  return {
+    can: (permission, requireAll = false) => can(appContext.permissions ?? {}, permission, requireAll),
   }
 }

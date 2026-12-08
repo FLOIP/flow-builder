@@ -33,49 +33,37 @@
   </div>
 </template>
 
-<script>
-import {mapActions, mapGetters, mapState} from 'vuex'
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {storeToRefs} from 'pinia'
+import {useImportStore} from '@/store/flow/views/import'
 import ImportMatcher from './ImportMatcher.vue'
 
-export default {
-  name: 'FullImportMatcher',
-  components: {
-    ImportMatcher,
-  },
-  mixins: [Lang],
-  computed: {
-    ...mapState('flow/import', [
-      'missingLanguages',
-      'missingProperties',
-      'missingGroups',
-      'existingLanguagesWithoutMatch',
-      'existingPropertiesWithoutMatch',
-      'existingGroupsWithoutMatch',
-    ]),
-    ...mapGetters('flow/import', [
-      'languagesMissing',
-      'propertiesMissing',
-      'groupsMissing',
-    ]),
-  },
-  methods: {
-    ...mapActions('flow/import', [
-      'matchLanguage',
-      'matchProperty',
-      'matchGroup',
-    ]),
-    handleMatchLanguage(oldLanguage, matchingNewLanguage) {
-      this.matchLanguage({oldLanguage, matchingNewLanguage})
-    },
-    handleMatchProperty(oldProperty, matchingNewProperty) {
-      this.matchProperty({oldProperty, matchingNewProperty})
-    },
+const importStore = useImportStore()
+const {
+  missingLanguages,
+  missingProperties,
+  missingGroups,
+  existingLanguagesWithoutMatch,
+  existingPropertiesWithoutMatch,
+  existingGroupsWithoutMatch,
+  languagesMissing,
+  propertiesMissing,
+  groupsMissing,
+} = storeToRefs(importStore)
 
-    handleMatchGroup(oldGroup, matchingNewGroup) {
-      this.matchGroup({oldGroup, matchingNewGroup})
-    },
-  },
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handleMatchLanguage(oldLanguage: any, matchingNewLanguage: any): void {
+  importStore.matchLanguage({oldLanguage, matchingNewLanguage})
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handleMatchProperty(oldProperty: any, matchingNewProperty: any): void {
+  importStore.matchProperty({oldProperty, matchingNewProperty})
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handleMatchGroup(oldGroup: any, matchingNewGroup: any): void {
+  importStore.matchGroup({oldGroup, matchingNewGroup})
 }
 </script>
 

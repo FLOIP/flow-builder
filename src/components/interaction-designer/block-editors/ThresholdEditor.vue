@@ -8,35 +8,28 @@
           v-model.number="threshold"
           :min="0"
           :regex-float-filtering="'[0-9.,]'"
-          :label="'flow-builder.accuracy-threshold-in-meters' | trans"
-          :placeholder="'flow-builder.enter-value' | trans"
+          :label="trans('flow-builder.accuracy-threshold-in-meters')"
+          :placeholder="trans('flow-builder.enter-value')"
           :valid-state="isValid" />
       </div>
     </template>
   </ValidationMessage>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import {get} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
 import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class ThresholdEditor extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly block!: IBlock
+const props = defineProps<{block: IBlock}>()
 
-  readonly defaultValue = 5.0
+const emit = defineEmits<{commitAccuracyThresholdMetersChange: [value: number]}>()
 
-  get threshold(): number {
-    return get(this.block, 'config.accuracy_threshold_meters', this.defaultValue)
-  }
+const defaultValue = 5.0
 
-  set threshold(value: number) {
-    this.$emit('commitAccuracyThresholdMetersChange', value)
-  }
-}
-
-export default ThresholdEditor
+const threshold = computed<number>({
+  get: () => get(props.block, 'config.accuracy_threshold_meters', defaultValue),
+  set: (value) => emit('commitAccuracyThresholdMetersChange', value),
+})
 </script>

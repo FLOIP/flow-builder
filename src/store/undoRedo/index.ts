@@ -1,10 +1,9 @@
-import Vue from 'vue'
-import {Location} from 'vue-router'
-import {IRootState} from '@/store'
+import {defineStore} from 'pinia'
 import {IFlowsState} from '@/store/flow'
-import structuredClone from '@ungap/structured-clone'
+import {cloneRaw} from '@/utils/clone'
 import {difference, union} from 'lodash'
-import {ActionTree, GetterTree, Module, MutationTree} from 'vuex'
+import {useFlowStore} from '@/store/flow'
+import {useBuilderStore} from '@/store/builder'
 import {getDeepLink} from '@/store/undoRedo/deeplink'
 import {getChangedKeys} from './getChangedKeys'
 
@@ -14,10 +13,13 @@ export interface ISnapshotModules {
   flows: IFlowsState,
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RouteParams = Record<string, any>
+
 export interface ISnapshot {
   modules: ISnapshotModules,
-  routeName: Location['name'] | null,
-  routeParams: Location['params'] | null,
+  routeName: string | null,
+  routeParams: RouteParams | null,
   timestamp: number,
 }
 
@@ -28,7 +30,7 @@ export interface IUndoRedoState {
 
 function pack({modules, routeName, routeParams}: Omit<ISnapshot, 'timestamp'>): ISnapshot {
   return {
-    modules: structuredClone(modules),
+    modules: cloneRaw(modules),
     routeName,
     routeParams,
     timestamp: new Date().getTime(),
@@ -36,7 +38,7 @@ function pack({modules, routeName, routeParams}: Omit<ISnapshot, 'timestamp'>): 
 }
 
 function unpack(snapshot: ISnapshot): ISnapshotModules {
-  return structuredClone(snapshot?.modules ?? {} as ISnapshotModules)
+  return cloneRaw(snapshot?.modules ?? {} as ISnapshotModules)
 }
 
 function getChangedModulesKeys(snapshotA: ISnapshot, snapshotB: ISnapshot): string[] {
@@ -57,70 +59,74 @@ export const stateFactory = (): IUndoRedoState => ({
   position: -1,
 })
 
-export const getters: GetterTree<IUndoRedoState, IRootState> = {
-  currentSnapshot(state): ISnapshot {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type UndoRedoStoreContext = IUndoRedoState & {$state: IUndoRedoState} & Record<string, any>
+
+export const getters = {
+  currentSnapshot(state: IUndoRedoState): ISnapshot {
     return state.snapshots[state.position]
   },
-  previousSnapshot(state): ISnapshot | null {
+  previousSnapshot(state: IUndoRedoState): ISnapshot | null {
     return state.snapshots[state.position - 1] ?? null
   },
-  futureSnapshot(state): ISnapshot | null {
+  futureSnapshot(state: IUndoRedoState): ISnapshot | null {
     return state.snapshots[state.position + 1] ?? null
   },
-  hasCurrentSnapshot(_state, getters): boolean {
-    return Boolean(getters.currentSnapshot)
+  hasCurrentSnapshot(this: UndoRedoStoreContext): boolean {
+    return Boolean(this.currentSnapshot)
   },
-  hasPreviousSnapshot(_state, getters): boolean {
-    return Boolean(getters.previousSnapshot)
+  hasPreviousSnapshot(this: UndoRedoStoreContext): boolean {
+    return Boolean(this.previousSnapshot)
   },
-  hasFutureSnapshot(_state, getters): boolean {
-    return Boolean(getters.futureSnapshot)
+  hasFutureSnapshot(this: UndoRedoStoreContext): boolean {
+    return Boolean(this.futureSnapshot)
   },
-  previouslyChangedKeys(_state, getters): string[] {
+  previouslyChangedKeys(this: UndoRedoStoreContext): string[] {
     return getChangedModulesKeys(
-      getters.previousSnapshot as ISnapshot,
-      getters.currentSnapshot as ISnapshot,
+      this.previousSnapshot as ISnapshot,
+      this.currentSnapshot as ISnapshot,
     )
   },
 }
 
-export const mutations: MutationTree<IUndoRedoState> = {
-  addSnapshot(state, snapshot: ISnapshot) {
-    state.snapshots = [
-      ...state.snapshots.slice(0, state.position + 1),
+export const mutations = {
+  addSnapshot(this: UndoRedoStoreContext, snapshot: ISnapshot) {
+    this.snapshots = [
+      ...this.snapshots.slice(0, this.position + 1),
       snapshot,
     ]
       .slice(-MAX_HISTORY_LENGTH)
 
-    state.position = state.snapshots.length - 1
+    this.position = this.snapshots.length - 1
   },
-  patchSnapshot(state, snapshot: ISnapshot) {
-    Vue.set(state.snapshots, state.position, snapshot)
+  patchSnapshot(this: UndoRedoStoreContext, snapshot: ISnapshot) {
+    this.snapshots[this.position] = snapshot
   },
-  resetSnapshots(state, snapshot: ISnapshot) {
-    state.snapshots = [snapshot]
-    state.position = 0
+  resetSnapshots(this: UndoRedoStoreContext, snapshot: ISnapshot) {
+    this.snapshots = [snapshot]
+    this.position = 0
   },
-  undo(state) {
-    if (state.position > 0) {
-      state.position -= 1
+  undo(this: UndoRedoStoreContext) {
+    if (this.position > 0) {
+      this.position -= 1
     } else {
       console.warn('Cannot undo, we have already reached the beginning of the history')
     }
   },
-  redo(state) {
-    if (state.position < state.snapshots.length - 1) {
-      state.position += 1
+  redo(this: UndoRedoStoreContext) {
+    if (this.position < this.snapshots.length - 1) {
+      this.position += 1
     } else {
       console.warn('Cannot redo, we have already reached the end of the history')
     }
   },
 }
 
-export const actions: ActionTree<IUndoRedoState, IRootState> = {
-  async handleStateChange({commit, getters, rootState}) {
-    const currentModules: ISnapshotModules = structuredClone({flows: getters.currentSnapshot?.modules.flows ?? {}})
-    const newModules: ISnapshotModules = structuredClone({flows: rootState.flow})
+export const actions = {
+  async handleStateChange(this: UndoRedoStoreContext) {
+    const flowState = useFlowStore().$state
+    const currentModules: ISnapshotModules = cloneRaw({flows: this.currentSnapshot?.modules.flows ?? {}})
+    const newModules: ISnapshotModules = cloneRaw({flows: flowState})
     const changedKeys = getChangedKeys(currentModules, newModules)
 
     if (changedKeys.length === 0) {
@@ -129,15 +135,15 @@ export const actions: ActionTree<IUndoRedoState, IRootState> = {
 
     let {routeName, routeParams} = getDeepLink({
       changedKeys,
-      flows: rootState.flow,
+      flows: flowState,
     })
 
     let isNewSnapshotFromPersistenceAction = false
-    if (!(getters.hasCurrentSnapshot as boolean)) {
+    if (!(this.hasCurrentSnapshot as boolean)) {
       // If we don't have a current snapshot yet, we consider the new snapshot as from a persistence action
       isNewSnapshotFromPersistenceAction = true
     }
-    const currentSavedAt = getters.currentSnapshot?.modules.flows?.savedAt
+    const currentSavedAt = this.currentSnapshot?.modules.flows?.savedAt
 
     const newSavedAt = newModules.flows?.savedAt
     if (currentSavedAt !== newSavedAt && currentSavedAt !== undefined && newSavedAt !== undefined) {
@@ -146,12 +152,12 @@ export const actions: ActionTree<IUndoRedoState, IRootState> = {
 
     // if the action was from a persistence action, we don't want to change the route
     if (isNewSnapshotFromPersistenceAction) {
-      routeName = getters.currentSnapshot?.routeName ?? 'flow-canvas'
-      routeParams = getters.currentSnapshot?.routeParams ?? {}
+      routeName = this.currentSnapshot?.routeName ?? 'flow-canvas'
+      routeParams = this.currentSnapshot?.routeParams ?? {}
     } else {
       routeName = routeName ?? 'flow-canvas'
       routeParams = {
-        component: rootState.builder.activeMainComponent!,
+        component: useBuilderStore().activeMainComponent!,
         ...routeParams,
       }
     }
@@ -165,81 +171,84 @@ export const actions: ActionTree<IUndoRedoState, IRootState> = {
 
     // ####### force patch ##############
     if (isNewSnapshotFromPersistenceAction) {
-      if (getters.hasCurrentSnapshot as boolean) {
-        commit('patchSnapshot', newSnapshot)
+      if (this.hasCurrentSnapshot as boolean) {
+        this.patchSnapshot(newSnapshot)
       } else {
         // We cannot patch non-existing snapshots
-        commit('addSnapshot', newSnapshot)
+        this.addSnapshot(newSnapshot)
       }
       return
     }
 
     // ######## choose between `patch` and `add` ############
-    if (getters.hasFutureSnapshot as boolean) {
-      commit('addSnapshot', newSnapshot)
+    if (this.hasFutureSnapshot as boolean) {
+      this.addSnapshot(newSnapshot)
       return
     }
 
     // We group changes by comparing sets of changed keys, and either
     // add a new snapshot or patch the current ones
-    const previouslyChangedKeys = getters.previouslyChangedKeys as string[]
+    const previouslyChangedKeys = this.previouslyChangedKeys as string[]
     const differentKeys = union(
       difference(changedKeys, previouslyChangedKeys),
       difference(previouslyChangedKeys, changedKeys),
     )
 
     if (differentKeys.length > 0) {
-      commit('addSnapshot', newSnapshot)
+      this.addSnapshot(newSnapshot)
       return
     }
 
     if (shouldAlwaysTriggerSnapshot(changedKeys)) {
-      commit('addSnapshot', newSnapshot)
+      this.addSnapshot(newSnapshot)
       return
     }
 
-    commit('patchSnapshot', newSnapshot)
+    this.patchSnapshot(newSnapshot)
   },
 
   /**
    * Undo user's command
    */
-  async undoAndUpdateState({commit, getters, dispatch}): Promise<void> {
+  async undoAndUpdateState(this: UndoRedoStoreContext): Promise<void> {
     // eslint-disable-next-line
-    if (!getters.hasPreviousSnapshot) {
+    if (!this.hasPreviousSnapshot) {
       console.warn('Cannot undo, the action history is empty or we have already reached the beginning of it')
       return
     }
 
-    commit('undo')
-    const modules = unpack(getters.currentSnapshot as ISnapshot)
+    this.undo()
+    const modules = unpack(this.currentSnapshot as ISnapshot)
 
-    commit('flow/flow_resetFlowState', modules.flows, {root: true})
+    useFlowStore().flow_resetFlowState(modules.flows)
   },
 
   /**
    * Redo user's command
    */
-  async redoAndUpdateState({commit, dispatch, getters}): Promise<void> {
+  async redoAndUpdateState(this: UndoRedoStoreContext): Promise<void> {
     // eslint-disable-next-line
-    if (!getters.hasFutureSnapshot as boolean) {
+    if (!this.hasFutureSnapshot as boolean) {
       console.warn('Cannot redo, the action history is empty or we have already reached the end of it')
       return
     }
 
-    commit('redo')
-    const modules = unpack(getters.currentSnapshot as ISnapshot)
+    this.redo()
+    const modules = unpack(this.currentSnapshot as ISnapshot)
 
-    commit('flow/flow_resetFlowState', modules.flows, {root: true})
+    useFlowStore().flow_resetFlowState(modules.flows)
   },
 }
 
-export const store: Module<IUndoRedoState, IRootState> = {
-  namespaced: true,
+export const useUndoRedoStore = defineStore('undoRedo', {
   state: stateFactory,
-  mutations,
   getters,
-  actions,
-}
+  actions: {
+    ...mutations,
+    ...actions,
+  },
+})
 
-export default store
+export type UndoRedoStore = ReturnType<typeof useUndoRedoStore>
+
+export default useUndoRedoStore

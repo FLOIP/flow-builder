@@ -1,7 +1,7 @@
 <template>
   <fieldset class="undo-redo-button-group btn-group" :disabled="isTreeSaving">
     <button
-      v-b-tooltip.hover="undoTooltip"
+      v-tooltip.hover="undoTooltip"
       class="btn btn-sm btn-outline-primary"
       :disabled="!hasPreviousSnapshot"
       data-cy="undo--btn"
@@ -9,7 +9,7 @@
       <font-awesome-icon :icon="['fas', 'undo']" />
     </button>
     <button
-      v-b-tooltip.hover="redoTooltip"
+      v-tooltip.hover="redoTooltip"
       class="btn btn-sm btn-outline-primary"
       :disabled="!hasFutureSnapshot"
       data-cy="redo--btn"
@@ -21,21 +21,22 @@
 
 <script setup lang="ts">
 import {computed} from 'vue'
-import {useStore} from '@/store/useStore'
+import {useRouter} from 'vue-router'
 import {lang} from '@/lib/filters/lang'
 import {BLOCK_RESET_CONNECTIONS} from '../block/Block.vue'
-import {ISnapshot} from "@/store/undoRedo"
-import {IFlow} from "@floip/flow-runner"
-import {useRouter} from 'vue-router/composables'
+import {ISnapshot, useUndoRedoStore} from '@/store/undoRedo'
+import {useFlowStore} from '@/store/flow'
+import {useTreesStore} from '@/store/trees/trees'
 
-const store = useStore()
-const router = useRouter();
+const undoRedo = useUndoRedoStore()
+const flow = useFlowStore()
+const trees = useTreesStore()
+const router = useRouter()
 
-const hasPreviousSnapshot = computed<boolean>(() => store.getters['undoRedo/hasPreviousSnapshot'])
-const hasFutureSnapshot = computed<boolean>(() => store.getters['undoRedo/hasFutureSnapshot'])
-const currentSnapshot = computed<ISnapshot>(() => store.getters['undoRedo/currentSnapshot'])
-const isTreeSaving = computed<boolean>(() => store.getters['isTreeSaving'])
-const activeFlow = computed<IFlow>(() => store.getters['flow/activeFlow'])
+const hasPreviousSnapshot = computed<boolean>(() => undoRedo.hasPreviousSnapshot)
+const hasFutureSnapshot = computed<boolean>(() => undoRedo.hasFutureSnapshot)
+const currentSnapshot = computed<ISnapshot>(() => undoRedo.currentSnapshot)
+const isTreeSaving = computed<boolean>(() => trees.isTreeSaving)
 
 // we need this check because if hasPreviousSnapshot/hasFutureSnapshot becomes false, the button gets disabled and the tooltip doesn't go away
 const undoTooltip = computed<string>(() => (
@@ -47,13 +48,13 @@ const redoTooltip = computed<string>(() => (
 
 async function handleUndo(): Promise<void> {
   window.postMessage(BLOCK_RESET_CONNECTIONS, '*')
-  store.dispatch('undoRedo/undoAndUpdateState', null, {root: true})
+  undoRedo.undoAndUpdateState()
   await navigateToDeepLink()
 }
 
 async function handleRedo(): Promise<void> {
   window.postMessage(BLOCK_RESET_CONNECTIONS, '*')
-  store.dispatch('undoRedo/redoAndUpdateState', null, {root: true})
+  undoRedo.redoAndUpdateState()
   await navigateToDeepLink()
 }
 
@@ -68,13 +69,13 @@ async function navigateToDeepLink(): Promise<void> {
     await router.push({
       name: routeName,
       params: {
-        id: activeFlow.value?.uuid || '',
+        id: flow.activeFlow?.uuid || '',
         mode: 'edit',
         ...routeParams,
       },
     })
   } catch (err) {
-    if (err.name !== 'NavigationDuplicated') {
+    if ((err as Error).name !== 'NavigationDuplicated') {
       console.error(err)
     }
   }

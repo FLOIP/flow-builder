@@ -18,26 +18,13 @@
   </table>
 </template>
 
-<script>
-import Lang from '@/lib/filters/lang'
+<script setup lang="ts">
+import {trans} from '@/lib/filters/lang'
 import {ISelectOneResponseBlock} from '@floip/flow-runner'
 import TextMappingRow from './TextMappingRow.vue'
 
-export default {
-  name: 'TextMappingTable',
-  components: {
-    TextMappingRow,
-  },
-  mixins: [Lang],
-  props: {
-    block: {
-      type: ISelectOneResponseBlock,
-      required: true,
-    },
-    langId: {
-      type: String,
-      required: true,
-    },
-  },
-}
+defineProps<{
+  block: ISelectOneResponseBlock,
+  langId: string,
+}>()
 </script>

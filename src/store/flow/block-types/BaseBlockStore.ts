@@ -1,4 +1,4 @@
-import {ActionContext, GetterTree, Module, MutationTree} from 'vuex'
+import {ActionContext, GetterTree, Module, MutationTree} from '@/store/flow/block-types/registry'
 import {IRootState} from '@/store'
 import {IBlock, IBlockExit} from '@floip/flow-runner'
 import {defaultsDeep} from 'lodash'

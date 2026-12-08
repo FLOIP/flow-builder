@@ -5,74 +5,76 @@
       :show-semantic-label="false"
       :uses-default-contact-props-editor="usesDefaultContactPropsEditor"
       :uses-default-branching-editor="usesDefaultBranchingEditor"
-      @handleBranchingTypeChangedToUnified="handleBranchingTypeChangedToUnified({block})">
-      <slot
-        slot="description"
-        name="description" />
-      <slot
-        slot="resource-editors"
-        name="resource-editors">
-        <per-language-resource-editor :block="block" />
-      </slot>
-      <slot
-        slot="extras"
-        name="extras">
-        <max-duration-seconds-editor
-          :block="block"
-          :has-ivr="hasVoiceMode"
-          @commitMaxDurationChange="setMaxDurationSeconds" />
-        <end-recording-digits-editor
-          :block="block"
-          :has-ivr="hasVoiceMode"
-          @commitEndRecordingDigitsChange="setEndRecordingDigits" />
-      </slot>
-      <slot
-        slot="vendor-extras"
-        name="vendor-extras" />
-      <slot
-        slot="branching"
-        name="branching" />
-      <slot
-        slot="contact-props"
-        name="contact-props" />
-      <slot
-        slot="vendor"
-        name="vendor" />
+      @handle-branching-type-changed-to-unified="handleBranchingTypeChangedToUnified">
+      <template #description>
+        <slot name="description" />
+      </template>
+      <template #resource-editors>
+        <slot name="resource-editors">
+          <per-language-resource-editor :block="block" />
+        </slot>
+      </template>
+      <template #extras>
+        <slot name="extras">
+          <max-duration-seconds-editor
+            :block="block"
+            :has-ivr="flow.hasVoiceMode"
+            @commitMaxDurationChange="setMaxDurationSeconds" />
+          <end-recording-digits-editor
+            :block="block"
+            :has-ivr="flow.hasVoiceMode"
+            @commitEndRecordingDigitsChange="setEndRecordingDigits" />
+        </slot>
+      </template>
+      <template #vendor-extras>
+        <slot name="vendor-extras" />
+      </template>
+      <template #branching>
+        <slot name="branching" />
+      </template>
+      <template #contact-props>
+        <slot name="contact-props" />
+      </template>
+      <template #vendor>
+        <slot name="vendor" />
+      </template>
     </base-block>
   </div>
 </template>
 
 <script lang="ts">
-import {namespace} from 'vuex-class'
-import {Component, Prop} from 'vue-property-decorator'
-
-import {IBlock, IFlow, IResource} from '@floip/flow-runner'
-import {IOpenResponseBlock} from '@floip/flow-runner/src/model/block/IOpenResponseBlock'
 import OpenResponseStore, {BLOCK_TYPE} from '@/store/flow/block-types/MobilePrimitives_OpenResponseBlockStore'
-import Lang from '@/lib/filters/lang'
 import {createDefaultBlockTypeInstallerFor} from '@/store/builder'
-import {mixins} from 'vue-class-component'
 
-const flowVuexNamespace = namespace('flow')
-const blockVuexNamespace = namespace(`flow/${BLOCK_TYPE}`)
-const builderVuexNamespace = namespace('builder')
+export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, OpenResponseStore)
+</script>
 
-@Component({})
-class MobilePrimitives_OpenResponseBlock extends mixins(Lang) {
-  @Prop() readonly block!: IOpenResponseBlock
-  @Prop({default: true}) readonly usesDefaultBranchingEditor!: boolean
-  @Prop({default: true}) readonly usesDefaultContactPropsEditor!: boolean
+<script setup lang="ts">
+import {IOpenResponseBlock} from '@floip/flow-runner/src/model/block/IOpenResponseBlock'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
+import {useFlowStore} from '@/store/flow'
 
-  @flowVuexNamespace.Getter hasTextMode!: boolean
-  @flowVuexNamespace.Getter hasVoiceMode!: boolean
+const props = withDefaults(defineProps<{
+  block: IOpenResponseBlock,
+  usesDefaultBranchingEditor?: boolean,
+  usesDefaultContactPropsEditor?: boolean,
+}>(), {
+  usesDefaultBranchingEditor: true,
+  usesDefaultContactPropsEditor: true,
+})
 
-  @blockVuexNamespace.Action setMaxDurationSeconds!: (newDuration: number) => Promise<void>
-  @blockVuexNamespace.Action setEndRecordingDigits!: (endRecordingDigits: string) => Promise<void>
-  @blockVuexNamespace.Action handleBranchingTypeChangedToUnified!: ({block}: {block: IBlock}) => void
+const flow = useFlowStore()
 
-  @builderVuexNamespace.Getter isEditable !: boolean
+// The editors' payload is passed to the actions unchanged.
+function setMaxDurationSeconds(payload: unknown): Promise<void> {
+  return dispatchBlockTypeAction(BLOCK_TYPE, 'setMaxDurationSeconds', payload)
 }
 
-export default MobilePrimitives_OpenResponseBlock
-export const install = createDefaultBlockTypeInstallerFor(BLOCK_TYPE, OpenResponseStore)
+function setEndRecordingDigits(payload: unknown): Promise<void> {
+  return dispatchBlockTypeAction(BLOCK_TYPE, 'setEndRecordingDigits', payload)
+}
+
+function handleBranchingTypeChangedToUnified(): void {
+  dispatchBlockTypeAction(BLOCK_TYPE, 'handleBranchingTypeChangedToUnified', {block: props.block})
+}
 </script>

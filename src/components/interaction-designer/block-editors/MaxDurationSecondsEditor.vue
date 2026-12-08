@@ -15,34 +15,29 @@
   </validation-message>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import {computed} from 'vue'
 import {get} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {Component, Prop} from 'vue-property-decorator'
-import Lang from '@/lib/filters/lang'
 import {IBlock} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
 
-@Component({})
-export class MaxDurationSecondsEditor extends mixins(Lang) {
-  @Prop({type: Object, required: true}) readonly block!: IBlock
-  @Prop({type: Boolean, default: true}) readonly hasIvr!: boolean
+const props = withDefaults(defineProps<{
+  block: IBlock,
+  hasIvr?: boolean,
+}>(), {
+  hasIvr: true,
+})
 
-  readonly defaultMaxDuration = 60
+const emit = defineEmits<{commitMaxDurationChange: [value: number]}>()
 
-  get duration(): number {
-    return get(this.block, 'config.ivr.max_duration_seconds', '')
-  }
+const defaultMaxDuration = 60
 
-  set duration(value: number) {
-    this.$emit('commitMaxDurationChange', value)
-  }
+const duration = computed<number>({
+  get: () => get(props.block, 'config.ivr.max_duration_seconds', ''),
+  set: (value) => emit('commitMaxDurationChange', value),
+})
 
-  created(): void {
-    if (!this.duration) {
-      this.duration = this.defaultMaxDuration
-    }
-  }
+if (!duration.value) {
+  duration.value = defaultMaxDuration
 }
-
-export default MaxDurationSecondsEditor
 </script>

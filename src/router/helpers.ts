@@ -1,8 +1,8 @@
-import {Route} from 'vue-router'
+import type {RouteLocationNormalized} from 'vue-router'
 
-export const scrollBehavior = (to: Route): void => {
+export const scrollBehavior = (to: RouteLocationNormalized): void => {
   if (to.params.field) {
-    const anchor = to.params.field
+    const anchor = String(to.params.field)
     const domElement = document.getElementById(anchor)
     if (domElement) {
       domElement.scrollIntoView({behavior: 'smooth', block: 'center'})

@@ -5,7 +5,7 @@
     <h3
       v-if="flowHeader"
       class="no-room-above">
-      {{ flowHeader | trans }}
+      {{ trans(flowHeader) }}
     </h3>
 
     <fieldset :disabled="!isEditable && isOnSmallContainer">
@@ -59,46 +59,38 @@
   </div>
 </template>
 
-<script lang="ts">
-import {Component, Prop} from 'vue-property-decorator'
-import {IFlow, IResource, ILanguage, SupportedMode} from '@floip/flow-runner'
-import {namespace, State} from 'vuex-class'
-import Lang from '@/lib/filters/lang'
-import {mixins} from 'vue-class-component'
+<script setup lang="ts">
+import {computed} from 'vue'
+import {IFlow} from '@floip/flow-runner'
+import {trans} from '@/lib/filters/lang'
+import {useBuilderStore} from '@/store/builder'
+import {useTreesStore} from '@/store/trees/trees'
 
-const flowVuexNamespace = namespace('flow')
-const builderVuexNamespace = namespace('builder')
-const validationVuexNamespace = namespace('validation')
+const props = withDefaults(defineProps<{
+  flow: IFlow,
+  flowHeader?: string,
+  isOnSmallContainer?: boolean,
+  didUserSubmit?: boolean,
+}>(), {
+  flowHeader: '',
+  isOnSmallContainer: true,
+  didUserSubmit: false,
+})
 
-@Component({})
-export class FlowEditor extends mixins(Lang) {
-  @Prop() readonly flow!: IFlow
-  @Prop({default: ''}) readonly flowHeader!: string
-  @Prop({default: true}) readonly isOnSmallContainer!: boolean
-  @Prop({default: false}) readonly didUserSubmit!: boolean
+const builder = useBuilderStore()
+const trees = useTreesStore()
 
-  get hasDefaultInteractionTimeout(): boolean {
-    return Boolean(this.ui.appWideInteractionTimeout)
+const isEditable = computed(() => builder.isEditable)
+
+const hasDefaultInteractionTimeout = computed(() => Boolean(trees.ui.appWideInteractionTimeout))
+
+const firstRowClass = computed(() => {
+  if (props.isOnSmallContainer) {
+    // show full width, no matter we have default InteractionTimeout or not
+    return 'col-12'
   }
+  return hasDefaultInteractionTimeout.value ? 'col-12' : 'col-xl-6 col-lg-6 col-md-12 col-sm-12'
+})
 
-  get firstRowClass(): string {
-    if (this.isOnSmallContainer) {
-      // show full width, no matter we have default InteractionTimeout or not
-      return 'col-12'
-    } if (!this.hasDefaultInteractionTimeout) {
-      return 'col-xl-6 col-lg-6 col-md-12 col-sm-12'
-    } else {
-      return 'col-12'
-    }
-  }
-
-  get otherRowsClass(): string {
-    return this.isOnSmallContainer ? 'col-12' : 'col-xl-6 col-lg-6 col-md-12 col-sm-12'
-  }
-
-  @State(({trees: {ui}}) => ui) ui!: any
-  @builderVuexNamespace.Getter isEditable!: boolean
-}
-
-export default FlowEditor
+const otherRowsClass = computed(() => (props.isOnSmallContainer ? 'col-12' : 'col-xl-6 col-lg-6 col-md-12 col-sm-12'))
 </script>

@@ -1,6 +1,4 @@
-import Vue from 'vue'
-import {ActionTree, GetterTree, Module, MutationTree} from 'vuex'
-import {IRootState} from '@/store'
+import {defineStore} from 'pinia'
 import {ErrorObject} from 'ajv'
 import {IBlock, IContainer, IFlow, ILanguage, IResource, SupportedContentType, SupportedMode} from '@floip/flow-runner'
 import {cloneDeep, each, filter, forIn, get, includes, intersection, isEmpty, map, uniqBy, update} from 'lodash'
@@ -16,6 +14,8 @@ import {
   getOrCreateResourceValidator,
   isNotUndefined,
 } from '@/store/validation/validationHelpers'
+import {useFlowStore} from '@/store/flow'
+import {dispatchBlockTypeAction} from '@/store/flow/block-types/registry'
 
 export interface IIndexedString {
   [key: string]: string,
@@ -62,7 +62,10 @@ export const stateFactory = (): IValidationState => ({
   validationStatuses: {} as { [key: string]: IValidationStatus },
 })
 
-export const validationGetters: GetterTree<IValidationState, IRootState> = {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ValidationStoreContext = IValidationState & {$state: IValidationState} & Record<string, any>
+
+export const validationGetters = {
   /**
    * Human readable errors, keys are index like `flow/flowId/path/to/prop`
    * check this repo to see more available example: https://github.com/ajv-validator/ajv-i18n/blob/master/messages/index.js
@@ -79,7 +82,7 @@ export const validationGetters: GetterTree<IValidationState, IRootState> = {
    * Note that indexedErrors has more elements than validationStatuses.
    * And we do not consider validation errors from orphan resources
    */
-  flattenErrorMessages(state): IIndexedString {
+  flattenErrorMessages(state: IValidationState): IIndexedString {
     const accumulator: IIndexedString = {}
     forIn(state.validationStatuses, (validationStatus: IValidationStatus, index: string) => {
       if (validationStatus.context?.isOrphanResource === undefined || validationStatus.context?.isOrphanResource !== true) {
@@ -93,58 +96,57 @@ export const validationGetters: GetterTree<IValidationState, IRootState> = {
     return accumulator
   },
 
-  choiceMimeType() {
+  choiceMimeType(): string {
     return 'text/plain;choice=true'
   },
 }
 
-export const validationMutations: MutationTree<IValidationState> = {
-  removeValidationStatusesFor(state, {key}: {key: string}) {
-    Vue.delete(state.validationStatuses, key)
+export const validationMutations = {
+  removeValidationStatusesFor(this: ValidationStoreContext, {key}: {key: string}) {
+    delete this.validationStatuses[key]
   },
-  resetValidationStatuses(state, {key}): void {
-    Vue.set(state.validationStatuses, key, {ajvErrors: undefined})
-    Vue.set(state.validationStatuses[key], 'ajvErrors', [])
+  /** Replaces both the Vuex mutation and the action of this name, which did the same. */
+  resetValidationStatuses(this: ValidationStoreContext, {key}: {key: string}): void {
+    this.validationStatuses[key] = {ajvErrors: []} as unknown as IValidationStatus
   },
-  pushAjvErrorToValidationStatuses(state, {key, ajvError}): void {
-    if (state.validationStatuses[key]?.ajvErrors == null) {
-      Vue.set(state.validationStatuses, key, {ajvErrors: undefined})
-      Vue.set(state.validationStatuses[key], 'ajvErrors', [])
+  pushAjvErrorToValidationStatuses(this: ValidationStoreContext, {key, ajvError}: {key: string, ajvError: ErrorObject}): void {
+    if (this.validationStatuses[key]?.ajvErrors == null) {
+      this.validationStatuses[key] = {ajvErrors: []} as unknown as IValidationStatus
     }
-    state.validationStatuses[key]!.ajvErrors!.push(ajvError)
+    this.validationStatuses[key]!.ajvErrors!.push(ajvError)
   },
 }
 
-export const validationActions: ActionTree<IValidationState, IRootState> = {
-  async validate_block({state, commit, rootGetters, dispatch}, {block}: {block: IBlock}): Promise<IValidationStatus> {
-    const schemaVersion = rootGetters['flow/activeFlowContainer'].specification_version
-    const status = await dispatch(`flow/${block.type}/validate`, {block, schemaVersion}, {root: true})
+export const validationActions = {
+  async validate_block(this: ValidationStoreContext, {block}: {block: IBlock}): Promise<IValidationStatus> {
+    const schemaVersion = useFlowStore().activeFlowContainer.specification_version
+    const status = await dispatchBlockTypeAction(block.type, 'validate', {block, schemaVersion})
 
     const key = `block/${block.uuid}`
-    Vue.set(state.validationStatuses, key, {
+    this.validationStatuses[key] = ({
       ...status,
       ajvErrors: getLocalizedAjvErrors(key, status.ajvErrors),
     })
     if (status.ajvErrors === null) {
-      commit('removeValidationStatusesFor', {key})
+      this.removeValidationStatusesFor({key})
     }
 
-    dispatch('cleanBackendAjvErrorsBasedOnFrontend', {
+    this.cleanBackendAjvErrorsBasedOnFrontend({
       type: 'block',
       id: block.uuid,
       frontendAjvErrors: status.ajvErrors,
     })
 
-    debugValidationStatus(state.validationStatuses[key], `validation status for ${key}`)
-    return state.validationStatuses[key]
+    debugValidationStatus(this.validationStatuses[key], `validation status for ${key}`)
+    return this.validationStatuses[key]
   },
 
   /**
    * Validate blocks from backend SAVE action.
    */
-  async validate_allBlocksFromBackend({dispatch}): Promise<void> {
-    await dispatch('validate_fromBackend', {type: 'block'})
-    await dispatch('validate_fromBackend', {type: 'resource'})
+  async validate_allBlocksFromBackend(this: ValidationStoreContext): Promise<void> {
+    await this.validate_fromBackend({type: 'block'})
+    await this.validate_fromBackend({type: 'resource'})
   },
 
   /**
@@ -162,27 +164,28 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
    *   }
    * }
    */
-  async validate_fromBackend({state, rootGetters, commit}, {type}: {type: 'block' | 'resource'}): Promise<void> {
+  async validate_fromBackend(this: ValidationStoreContext, {type}: {type: 'block' | 'resource'}): Promise<void> {
     // Clean previous backend validation first
-    Object.keys(state.validationStatuses).forEach((key: string) => {
+    Object.keys(this.validationStatuses).forEach((key: string) => {
       if (key.startsWith(`backend/${type}`)) {
-        commit('removeValidationStatusesFor', {key})
+        this.removeValidationStatusesFor({key})
       }
     })
 
     // New validations
     const backendErrorsList = get(
-      rootGetters['flow/activeFlow']?.vendor_metadata?.floip?.ui_metadata?.validation_results,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (useFlowStore().activeFlow?.vendor_metadata as any)?.floip?.ui_metadata?.validation_results,
       `${type}s`,
       {},
     ) as Record<string, {message: string, dataPath: string}[]>
 
-    const orphanResourceUuids: IBlock['uuid'][] = rootGetters['flow/orphanResourceUuidsOnActiveFlow'] as IBlock['uuid'][]
+    const orphanResourceUuids: IBlock['uuid'][] = useFlowStore().orphanResourceUuidsOnActiveFlow as IBlock['uuid'][]
     Object.keys(backendErrorsList).forEach((currentUuid) => {
       const backendKey = `backend/${type}/${currentUuid}`
       const frontendKey = `${type}/${currentUuid}`
       const currentBackendErrors = backendErrorsList[currentUuid]
-      const currentFrontendValidationStatuses = get(state.validationStatuses, frontendKey, {} as IValidationStatus)
+      const currentFrontendValidationStatuses = get(this.validationStatuses, frontendKey, {} as IValidationStatus)
       const frontendDataPathList = map(currentFrontendValidationStatuses?.ajvErrors, 'dataPath')
       // consider only backend validations which are:
       // - unique (just in case the backend sends duplicate errors on same `dataPath`)
@@ -191,15 +194,15 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
       const finalErrors = uniqBy(currentBackendErrors, 'dataPath')
         .filter(({dataPath}) => !frontendDataPathList.includes(dataPath)) as { message: string, dataPath: string }[]
 
-      Vue.set(state.validationStatuses, backendKey, {
+      this.validationStatuses[backendKey] = ({
         isValid: finalErrors === undefined || finalErrors.length === 0,
         ajvErrors: getLocalizedBackendErrors(backendKey, finalErrors),
         context: {
           isOrphanResource: orphanResourceUuids.includes(currentUuid),
         },
-      })
+      } as IValidationStatus)
 
-      debugValidationStatus(state.validationStatuses[backendKey], `${type} validation based on backend action`)
+      debugValidationStatus(this.validationStatuses[backendKey], `${type} validation based on backend action`)
     })
   },
 
@@ -208,7 +211,7 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
    * This might be useful in case the frontend validation is triggered after the backend validation, eg: when loading a flow from backend
    */
   async cleanBackendAjvErrorsBasedOnFrontend(
-    {state, rootGetters, commit},
+    this: ValidationStoreContext,
     {type, id, frontendAjvErrors}: {type: 'block' | 'resource', id: IBlock['uuid'] | IResource['uuid'], frontendAjvErrors: ErrorObject[]},
   ): Promise<void> {
     if (isEmpty(frontendAjvErrors)) {
@@ -216,7 +219,7 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
     }
 
     const backendKey = `backend/${type}/${id}`
-    const backendValidationStatuses = get(state.validationStatuses, backendKey, {} as IValidationStatus)
+    const backendValidationStatuses = get(this.validationStatuses, backendKey, {} as IValidationStatus)
     if (isEmpty(backendValidationStatuses) || isEmpty(backendValidationStatuses?.ajvErrors)) {
       return
     }
@@ -226,73 +229,73 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
       ...backendValidationStatuses,
       ajvErrors: backendValidationStatuses.ajvErrors?.filter(({dataPath}) => !frontendDataPathList.includes(dataPath)),
     }
-    Vue.set(state.validationStatuses, backendKey, newBackendValidation)
+    this.validationStatuses[backendKey] = (newBackendValidation)
   },
 
   /**
    * Validate all existing blocks in current flow
    * This is useful when the flow has changed, and may affect blocks' validation
    */
-  async validate_allBlocksWithinFlow({rootGetters, dispatch}): Promise<void> {
+  async validate_allBlocksWithinFlow(this: ValidationStoreContext): Promise<void> {
     await Promise.all(
-      rootGetters['flow/activeFlow'].blocks.map(async (currentBlock: IBlock) => {
-        await dispatch('validate_block', {block: currentBlock})
+      useFlowStore().activeFlow!.blocks.map(async (currentBlock: IBlock) => {
+        await this.validate_block({block: currentBlock})
       }),
     )
   },
 
-  async validate_flow({state, rootGetters}, {flow}: {flow: IFlow}): Promise<IValidationStatus> {
-    const validate = getOrCreateFlowValidator(rootGetters['flow/activeFlowContainer'].specification_version)
+  async validate_flow(this: ValidationStoreContext, {flow}: {flow: IFlow}): Promise<IValidationStatus> {
+    const validate = getOrCreateFlowValidator(useFlowStore().activeFlowContainer.specification_version)
     const key = `flow/${flow.uuid}`
 
-    Vue.set(state.validationStatuses, key, {
+    this.validationStatuses[key] = ({
       isValid: validate(flow),
       ajvErrors: getLocalizedAjvErrors(key, validate.errors),
       type: 'flow',
     })
 
-    debugValidationStatus(state.validationStatuses[key], 'flow validation status')
-    return state.validationStatuses[key]
+    debugValidationStatus(this.validationStatuses[key], 'flow validation status')
+    return this.validationStatuses[key]
   },
 
   /**
    * Validate the whole container for import purpose, including all contents like: flows, blocks, etc
    * Assuming the provided container is a valid JSON
    */
-  async validate_containerImport({state, commit, dispatch, rootGetters}, {flowContainer}: { flowContainer: IContainer }): Promise<IValidationStatus> {
+  async validate_containerImport(this: ValidationStoreContext, {flowContainer}: { flowContainer: IContainer }): Promise<IValidationStatus> {
     // We do not add the uuid in key as it's hard coded in flow state for now
     const key = 'container_import'
 
     // At this stage we assume the container has the specification_version
-    const validate = getOrCreateContainerImportValidator(rootGetters['flow/activeFlowContainer'].specification_version)
-    Vue.set(state.validationStatuses, key, {
+    const validate = getOrCreateContainerImportValidator(useFlowStore().activeFlowContainer.specification_version)
+    this.validationStatuses[key] = ({
       isValid: validate(flowContainer),
       ajvErrors: getLocalizedAjvErrors(key, validate.errors),
       type: 'container_import',
     })
 
-    debugValidationStatus(state.validationStatuses[key], 'flow container validation status')
-    return state.validationStatuses[key]
+    debugValidationStatus(this.validationStatuses[key], 'flow container validation status')
+    return this.validationStatuses[key]
   },
 
-  async validate_new_language({state, rootGetters}, {language}: { language: ILanguage }): Promise<IValidationStatus> {
-    const validate = getOrCreateLanguageValidator(rootGetters['flow/activeFlowContainer'].specification_version)
+  async validate_new_language(this: ValidationStoreContext, {language}: { language: ILanguage }): Promise<IValidationStatus> {
+    const validate = getOrCreateLanguageValidator(useFlowStore().activeFlowContainer.specification_version)
     const index = 'language/new_language'
-    Vue.set(state.validationStatuses, index, {
+    this.validationStatuses[index] = ({
       isValid: validate(language),
       ajvErrors: validate.errors,
-    })
+    } as IValidationStatus)
 
-    debugValidationStatus(state.validationStatuses[index], 'language validation status')
-    return state.validationStatuses[index]
+    debugValidationStatus(this.validationStatuses[index], 'language validation status')
+    return this.validationStatuses[index]
   },
-  validation_removeNewLanguageValidation({state}): void {
+  validation_removeNewLanguageValidation(this: ValidationStoreContext): void {
     const index = 'language/new_language'
-    Vue.delete(state.validationStatuses, index)
+    delete this.validationStatuses[index]
   },
 
-  async validate_resource({state, rootGetters, dispatch}, {resource}: {resource: IResource}): Promise<IValidationStatus> {
-    const validate = getOrCreateResourceValidator(rootGetters['flow/activeFlowContainer'].specification_version)
+  async validate_resource(this: ValidationStoreContext, {resource}: {resource: IResource}): Promise<IValidationStatus> {
+    const validate = getOrCreateResourceValidator(useFlowStore().activeFlowContainer.specification_version)
     const key = `resource/${resource.uuid}`
 
     const isValid = validate(resource)
@@ -310,25 +313,25 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
       }
     })
 
-    const orphanResourceUuids: IBlock['uuid'][] = rootGetters['flow/orphanResourceUuidsOnActiveFlow'] as IBlock['uuid'][]
-    Vue.set(state.validationStatuses, key, {
+    const orphanResourceUuids: IBlock['uuid'][] = useFlowStore().orphanResourceUuidsOnActiveFlow as IBlock['uuid'][]
+    this.validationStatuses[key] = ({
       isValid,
       ajvErrors: getLocalizedAjvErrors(key, validate.errors),
       type: 'resource',
       context: {
         isOrphanResource: orphanResourceUuids.includes(resource.uuid),
       },
-      invalidCounterBy: await dispatch('computeInvalidResourcesBy', {errors: validate.errors, resource}),
+      invalidCounterBy: await this.computeInvalidResourcesBy({errors: validate.errors, resource}),
     })
 
-    dispatch('cleanBackendAjvErrorsBasedOnFrontend', {
+    this.cleanBackendAjvErrorsBasedOnFrontend({
       type: 'resource',
       id: resource.uuid,
       frontendAjvErrors: validate.errors,
     })
 
-    debugValidationStatus(state.validationStatuses[key], 'resource validation status')
-    return state.validationStatuses[key]
+    debugValidationStatus(this.validationStatuses[key], 'resource validation status')
+    return this.validationStatuses[key]
   },
 
   /**
@@ -339,7 +342,7 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
    *
    */
   async validate_resourcesOnSupportedValues(
-    {dispatch, getters},
+    this: ValidationStoreContext,
     {resources, supportedModes, supportedLanguages}: {resources: IResource[], supportedModes: SupportedMode[], supportedLanguages: ILanguage[]},
   ): Promise<void> {
     if (!resources) {
@@ -353,7 +356,7 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
         resource.values,
         (v) => {
           const hasSupportedLang = includes(map(supportedLanguages, 'id'), v.language_id)
-          const isChoiceResource = v.mime_type === getters.choiceMimeType
+          const isChoiceResource = v.mime_type === this.choiceMimeType
           const hasSupportedMode = !isEmpty(intersection(supportedModes, v.modes))
           const hasContentType = includes([SupportedContentType.TEXT, SupportedContentType.AUDIO], v.content_type)
 
@@ -366,13 +369,9 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
 
     await Promise.all(
       each(resourcesWithSupportedValues, async (currentResource) => {
-        await dispatch('validate_resource', {resource: currentResource})
+        await this.validate_resource({resource: currentResource})
       }),
     )
-  },
-
-  resetValidationStatuses({commit}, {key}: {key: string}): void {
-    commit('resetValidationStatuses', {key})
   },
 
   /**
@@ -387,13 +386,13 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
    * @param resource
    */
   async computeInvalidResourcesBy(
-    {getters, rootGetters},
+    this: ValidationStoreContext,
     {errors, resource}: {errors: ErrorObject[] | null, resource: IResource},
   ): Promise<IInvalidResourcesCounterBy> {
     const invalidCounterByMode: {[key: string]: number} = {}
     const invalidCounterByLang: {[key: string]: number} = {}
 
-    const activeFlow = rootGetters['flow/activeFlow'] as IFlow
+    const activeFlow = useFlowStore().activeFlow as IFlow
     const flowLanguageIds = activeFlow.languages.map(language => language.id)
     const flowModes = activeFlow.supported_modes
 
@@ -401,7 +400,7 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
       ?.map(error => extractResourceVariantIndex(error.dataPath))
       .filter(isNotUndefined)
       .map(invalidVariantIndex => resource.values[invalidVariantIndex])
-      .filter(invalidVariant => invalidVariant.mime_type !== getters.choiceMimeType)
+      .filter(invalidVariant => invalidVariant.mime_type !== this.choiceMimeType)
 
       .forEach(invalidVariant => {
         const languageId = invalidVariant.language_id
@@ -421,13 +420,16 @@ export const validationActions: ActionTree<IValidationState, IRootState> = {
   },
 }
 
-export const validationStore: Module<IValidationState, IRootState> = {
-  namespaced: true,
+export const useValidationStore = defineStore('validation', {
   state: stateFactory,
   getters: validationGetters,
-  mutations: validationMutations,
-  actions: validationActions,
-}
+  actions: {
+    ...validationMutations,
+    ...validationActions,
+  },
+})
 
-export default validationStore
+export type ValidationStore = ReturnType<typeof useValidationStore>
+
+export default useValidationStore
 export * from './validationHelpers'

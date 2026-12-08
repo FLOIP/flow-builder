@@ -1,4 +1,4 @@
-import {ActionContext, ActionTree, Module} from 'vuex'
+import {ActionContext, ActionTree, Module} from '@/store/flow/block-types/registry'
 import {IRootState} from '@/store'
 import {IBlock, INumericBlockConfig} from '@floip/flow-runner'
 import {INumericResponseBlock} from '@floip/flow-runner/src/model/block/INumericResponseBlock'

@@ -1,7 +1,7 @@
 <template>
   <div class="new-flow">
     <div
-      v-if="activeFlow"
+      v-if="flow.activeFlow"
       class="row">
       <div class="col-sm-12 m-2">
         <div class="card w-100 pb-3 bg-light">
@@ -10,26 +10,26 @@
               v-if="flowError"
               class="alert alert-danger"
               role="alert">
-              {{ flowError | trans }}
+              {{ trans(flowError) }}
             </div>
             <flow-editor
-              :flow="activeFlow"
+              :flow="flow.activeFlow"
               :flow-header="createFlowTitle"
               :did-user-submit="didUserSubmit"
               :is-on-small-container="false" />
             <div class="float-right">
               <router-link
-                :to="route('flows.cancelCreate')"
+                :to="route('flows.cancelCreate')!"
                 class="btn btn-outline-secondary mr-2">
                 {{ trans('flow-builder.cancel') }}
               </router-link>
 
               <a
-                :href="route('flows.editFlow', {flowId: activeFlow.uuid, component: 'builder', mode: 'edit'})"
+                :href="route('flows.editFlow', {flowId: flow.activeFlow.uuid, component: 'builder', mode: 'edit'}) ?? undefined"
                 class="btn btn-primary"
                 data-cy="create--btn"
-                @click.prevent="handlePersistFlow(route('flows.editFlow', {flowId: activeFlow.uuid, component: 'builder', mode: 'edit'}))">
-                {{ 'flow-builder.create' | trans }}
+                @click.prevent="handlePersistFlow(route('flows.editFlow', {flowId: flow.activeFlow.uuid, component: 'builder', mode: 'edit'}))">
+                {{ trans('flow-builder.create') }}
               </a>
             </div>
           </div>
@@ -39,101 +39,66 @@
   </div>
 </template>
 
-<script lang="ts">
-import Lang from '@/lib/filters/lang'
-import Routes from '@/lib/mixins/Routes'
-import {Component, Prop, Watch} from 'vue-property-decorator'
-import Vue from 'vue'
-import {Getter, Mutation, namespace, State} from 'vuex-class'
-import {forEach, isEmpty} from 'lodash'
-import {mixins} from 'vue-class-component'
-import {store} from '@/store'
-import {IContext, IFlow} from '@floip/flow-runner'
-import {RawLocation} from 'vue-router'
-import {IValidationStatus} from '@/store/validation'
+<script setup lang="ts">
+import {isEmpty} from 'lodash'
+import {computed, onMounted, ref, watch} from 'vue'
+import {RouteLocationRaw, useRouter} from 'vue-router'
+import {trans} from '@/lib/filters/lang'
+import {useRoutes} from '@/lib/mixins/Routes'
+import {useFlowStore} from '@/store/flow'
+import {useValidationStore} from '@/store/validation'
+import {useTreesStore} from '@/store/trees/trees'
 
-const flowVuexNamespace = namespace('flow')
-const validationVuexNamespace = namespace('validation')
+const props = withDefaults(defineProps<{
+  appConfig?: object,
+  builderConfig?: object,
+}>(), {
+  appConfig: () => ({}),
+  builderConfig: () => ({}),
+})
 
-@Component({})
-class NewFlow extends mixins(Lang, Routes) {
-  @Prop({default: () => ({})}) readonly appConfig!: object
-  @Prop({default: () => ({})}) readonly builderConfig!: object
+const flow = useFlowStore()
+const validation = useValidationStore()
+const trees = useTreesStore()
+const router = useRouter()
+const {route} = useRoutes()
 
-  didUserSubmit = false
+const didUserSubmit = ref(false)
+const flowError = ref<string | null>(null)
 
-  @Watch('activeFlow', {deep: true, immediate: true})
-  async onActiveFlowChanged(newFlow: IFlow): Promise<void> {
-    if (Boolean(newFlow) === true) {
-      console.debug('watch/activeFlow:', 'active flow has changed from new flow flow page, validating ...')
-      await this.validate_flow({flow: newFlow})
-    }
+const createFlowTitle = computed(() => (trees.hasCreateFlowTitle ? 'flow-builder.create-flow' : ''))
+
+watch(() => flow.activeFlow, async (newFlow) => {
+  if (Boolean(newFlow) === true) {
+    console.debug('watch/activeFlow:', 'active flow has changed from new flow flow page, validating ...')
+    await validation.validate_flow({flow: newFlow!})
   }
+}, {deep: true, immediate: true})
 
-  get createFlowTitle(): string {
-    if (this.hasCreateFlowTitle) {
-      return 'flow-builder.create-flow'
-    }
-    return ''
-  }
-
-  async mounted(): Promise<void> {
-    await this.flow_addBlankFlow()
-  }
-
-  async beforeCreate(): Promise<void> {
-    const {$store} = this
-
-    forEach(store.modules, (v, k) => !$store.hasModule(k) && $store.registerModule(k, v))
-  }
-
-  async created(): Promise<void> {
-    if ((!isEmpty(this.appConfig) && !isEmpty(this.builderConfig)) || !this.isConfigured) {
-      this.configure({appConfig: this.appConfig, builderConfig: this.builderConfig})
-    }
-  }
-
-  async handlePersistFlow(route: RawLocation): Promise<void> {
-    this.didUserSubmit = true
-    if (!this.isActiveFlowConsideredValidOnCreationForm) {
-      return
-    }
-
-    this.flowError = null
-    const flowContainer = await this.flow_persist({
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore TODO: Would need to switch mixins to class components to fix this - https://class-component.vuejs.org/guide/extend-and-mixins.html#mixins
-      persistRoute: this.route('flows.persistFlow', {}),
-      flowContainer: this.activeFlowContainer,
-    })
-    if (flowContainer) {
-      await this.$router.push(route)
-    } else {
-      this.flowError = 'flow-builder.problem-creating-flow'
-      //TODO - hook into validation system when we have it.
-    }
-  }
-
-  flowError: string | null = null
-
-  @State(({trees: {ui}}) => ui) ui!: any
-
-  @Getter hasCreateFlowTitle!: boolean
-
-  @flowVuexNamespace.Action flow_addBlankFlow!: () => Promise<IFlow>
-  @flowVuexNamespace.Action flow_persist!: ({
-    persistRoute,
-    flowContainer,
-  }: { persistRoute: any, flowContainer: IContext }) => Promise<IContext | null>
-  @flowVuexNamespace.Getter activeFlow!: IFlow
-  @flowVuexNamespace.Getter isActiveFlowConsideredValidOnCreationForm?: boolean
-  @flowVuexNamespace.Getter activeFlowContainer!: IContext
-  @Mutation configure!: ({appConfig, builderConfig}: { appConfig: object, builderConfig: object }) => void
-  @Getter isConfigured!: boolean
-
-  @validationVuexNamespace.Action validate_flow!: ({flow}: { flow: IFlow }) => Promise<IValidationStatus>
+if ((!isEmpty(props.appConfig) && !isEmpty(props.builderConfig)) || !trees.isConfigured) {
+  trees.configure({appConfig: props.appConfig, builderConfig: props.builderConfig})
 }
 
-export default NewFlow
+onMounted(async () => {
+  await flow.flow_addBlankFlow()
+})
 
+async function handlePersistFlow(target: RouteLocationRaw | null): Promise<void> {
+  didUserSubmit.value = true
+  if (!flow.isActiveFlowConsideredValidOnCreationForm) {
+    return
+  }
+
+  flowError.value = null
+  const flowContainer = await flow.flow_persist({
+    persistRoute: route('flows.persistFlow', {}) ?? undefined,
+    flowContainer: flow.activeFlowContainer,
+  })
+  if (flowContainer) {
+    await router.push(target!)
+  } else {
+    flowError.value = 'flow-builder.problem-creating-flow'
+    //TODO - hook into validation system when we have it.
+  }
+}
 </script>
